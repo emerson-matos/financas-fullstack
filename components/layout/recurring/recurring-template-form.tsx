@@ -427,7 +427,7 @@ export function RecurringTemplateForm({
                     mode="single"
                     selected={field.value}
                     onSelect={(date) => date && field.onChange(date)}
-                    initialFocus
+
                   />
                 </PopoverContent>
               </Popover>

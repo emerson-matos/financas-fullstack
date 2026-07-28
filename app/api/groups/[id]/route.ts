@@ -9,7 +9,7 @@ import {
 import { update, deleteById } from "@/lib/supabase/queries";
 import { createClient } from "@/lib/supabase/server";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 async function requireGroupAdmin(
   supabase: any,
   groupId: string,
