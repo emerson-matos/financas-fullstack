@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { MockedObject } from "vitest";
 import { transactionService } from "./transactions";
 import type { CreateTransactionRequest, ImportRequest } from "@/lib/types";
 
@@ -13,7 +14,7 @@ vi.mock("@/lib/api", () => ({
 
 import { api } from "@/lib/api";
 
-const mockApi = api as ReturnType<typeof vi.fn>;
+const mockApi = api as MockedObject<typeof api>;
 
 describe("transactionService", () => {
   beforeEach(() => {

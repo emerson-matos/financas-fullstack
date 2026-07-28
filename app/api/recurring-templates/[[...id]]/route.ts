@@ -141,7 +141,7 @@ export async function PUT(
 
     const body = await request.json();
 
-    const updateData: any = {
+    const updateData: Record<string, unknown> = {
       last_modified_by: userId,
     };
 

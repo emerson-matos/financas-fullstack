@@ -1,4 +1,4 @@
-import { Plus, RepeatIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 import { RecurringList } from "@/components/layout/recurring/recurring-list";
 import { Heading } from "@/components/heading";
 import Link from "next/link";

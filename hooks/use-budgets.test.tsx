@@ -33,9 +33,15 @@ describe("useBudgets", () => {
 
   it("should fetch budgets", async () => {
     const mockData = {
-      content: [{ id: "budget-1", name: "Monthly Budget" }],
-      totalElements: 1,
-      totalPages: 1,
+      content: [{
+        id: "budget-1",
+        name: "Monthly Budget",
+        budget_items: [],
+        start_date: "2024-01-01",
+        end_date: "2024-12-31",
+        is_active: true,
+      }],
+      page: { size: 10, total_elements: 1, total_pages: 1, number: 0 },
     };
     vi.mocked(budgetService.getBudgets).mockResolvedValueOnce(mockData);
 
@@ -52,14 +58,13 @@ describe("useBudgets", () => {
         sort: ["start_date,desc"],
       })
     );
-    expect(result.current.data).toEqual([{ id: "budget-1", name: "Monthly Budget" }]);
+    expect(result.current.data).toEqual(mockData.content);
   });
 
   it("should fetch budgets with custom params", async () => {
     const mockData = {
       content: [],
-      totalElements: 0,
-      totalPages: 0,
+      page: { size: 20, total_elements: 0, total_pages: 0, number: 1 },
     };
     vi.mocked(budgetService.getBudgets).mockResolvedValueOnce(mockData);
 
@@ -86,7 +91,14 @@ describe("useBudget", () => {
   });
 
   it("should fetch single budget", async () => {
-    const mockData = { id: "budget-123", name: "Test Budget" };
+    const mockData = {
+      id: "budget-123",
+      name: "Test Budget",
+      budget_items: [],
+      start_date: "2024-01-01",
+      end_date: "2024-12-31",
+      is_active: true,
+    };
     vi.mocked(budgetService.getBudget).mockResolvedValueOnce(mockData);
 
     const { result } = renderHook(() => useBudget("budget-123"), {
@@ -115,7 +127,14 @@ describe("useCreateBudget", () => {
   });
 
   it("should create budget and invalidate queries", async () => {
-    const mockData = { id: "budget-new", name: "New Budget" };
+    const mockData = {
+      id: "budget-new",
+      name: "New Budget",
+      budget_items: [],
+      start_date: "2024-01-01",
+      end_date: "2024-12-31",
+      is_active: true,
+    };
     vi.mocked(budgetService.createBudget).mockResolvedValueOnce(mockData);
 
     const { result } = renderHook(() => useCreateBudget(), {

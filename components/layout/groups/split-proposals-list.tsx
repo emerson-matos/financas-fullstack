@@ -96,7 +96,7 @@ export function SplitProposalsList({
     id: string;
     group_id: string;
     status: "pending" | "approved" | "rejected";
-    split_rules: any;
+    split_rules: Record<string, unknown>;
     transaction?: {
       name: string;
       amount: number;

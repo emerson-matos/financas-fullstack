@@ -52,14 +52,17 @@ export async function POST(
     // split_rules is expected to be { splits: [{ userId: string, amount: number }] }
     // or simply the array if stored directly. Let's assume the structure from creation.
 
-    const rules = proposal.split_rules as any;
+    const rules = proposal.split_rules as
+      | { splits?: Array<{ userId: string; amount: number }> }
+      | Array<{ userId: string; amount: number }>;
     const splits = Array.isArray(rules) ? rules : rules?.splits || [];
 
     if (!Array.isArray(splits) || splits.length === 0) {
       // Just approve without debts? Or error?
       // Let's mark approved.
     } else {
-      const debtsToInsert = splits.map((split: any) => ({
+      const debtsToInsert = splits.map(
+        (split: { userId: string; amount: number }) => ({
         proposal_id: id,
         user_id: split.userId,
         amount: split.amount,

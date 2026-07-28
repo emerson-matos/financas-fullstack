@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 
     const supabase = await createClient();
 
-    let data: any[] = [];
+    let data: Record<string, unknown>[] = [];
     const filename = `${entityType}_export_${new Date().toISOString().split("T")[0]}`;
 
     if (entityType === "transactions") {
@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-function convertToCSV(data: any[]): string {
+function convertToCSV(data: Record<string, unknown>[]): string {
   if (!data || data.length === 0) {
     return "";
   }
@@ -120,7 +120,7 @@ function convertToCSV(data: any[]): string {
   return csvRows.join("\n");
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(_request: NextRequest) {
   try {
     // Keep placeholder for custom export creation if needed later
     const { userId } = await requireAuth();

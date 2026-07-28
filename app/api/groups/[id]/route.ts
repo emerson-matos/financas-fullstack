@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
  
 async function requireGroupAdmin(
-  supabase: any,
+  supabase: Awaited<ReturnType<typeof createClient>>,
   groupId: string,
   userId: string,
 ) {

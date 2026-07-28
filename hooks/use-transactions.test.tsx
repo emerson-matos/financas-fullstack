@@ -33,9 +33,21 @@ describe("useTransactions", () => {
 
   it("should fetch transactions", async () => {
     const mockData = {
-      content: [{ id: "tx-1", name: "Test" }],
-      totalElements: 1,
-      totalPages: 1,
+      content: [{
+        id: "tx-1",
+        name: "Test",
+        description: "Test transaction",
+        amount: 100,
+        transacted_at: "2024-01-01",
+        account_id: "acc-1",
+        kind: "DEBIT",
+        category_id: "cat-1",
+        user_id: "user-1",
+        deactivated_at: null,
+        created_at: "2024-01-01",
+        updated_at: "2024-01-01",
+      }],
+      page: { size: 10, total_elements: 1, total_pages: 1, number: 0 },
     };
     vi.mocked(transactionService.getTransactions).mockResolvedValueOnce(mockData);
 
@@ -50,14 +62,13 @@ describe("useTransactions", () => {
         sort: ["transacted_at,desc"],
       })
     );
-    expect(result.current.data).toEqual([{ id: "tx-1", name: "Test" }]);
+    expect(result.current.data).toEqual(mockData.content);
   });
 
   it("should fetch transactions with custom params", async () => {
     const mockData = {
       content: [],
-      totalElements: 0,
-      totalPages: 0,
+      page: { size: 20, total_elements: 0, total_pages: 0, number: 0 },
     };
     vi.mocked(transactionService.getTransactions).mockResolvedValueOnce(mockData);
 
@@ -84,7 +95,20 @@ describe("useTransaction", () => {
   });
 
   it("should fetch single transaction", async () => {
-    const mockData = { id: "tx-123", name: "Test Transaction" };
+    const mockData = {
+      id: "tx-123",
+      name: "Test Transaction",
+      description: "Test desc",
+      amount: 50,
+      transacted_at: "2024-01-01",
+      account_id: "acc-1",
+      kind: "DEBIT",
+      category_id: "cat-1",
+      user_id: "user-1",
+      deactivated_at: null,
+      created_at: "2024-01-01",
+      updated_at: "2024-01-01",
+    };
     vi.mocked(transactionService.getTransaction).mockResolvedValueOnce(mockData);
 
     const { result } = renderHook(() => useTransaction("tx-123"), {
@@ -113,7 +137,20 @@ describe("useCreateTransaction", () => {
   });
 
   it("should create transaction and invalidate queries", async () => {
-    const mockData = { id: "tx-new", name: "New Transaction" };
+    const mockData = {
+      id: "tx-new",
+      name: "New Transaction",
+      description: "Test",
+      amount: 100,
+      transacted_at: "2024-01-01",
+      account_id: "acc-1",
+      kind: "DEBIT",
+      category_id: "cat-1",
+      user_id: "user-1",
+      deactivated_at: null,
+      created_at: "2024-01-01",
+      updated_at: "2024-01-01",
+    };
     vi.mocked(transactionService.createTransaction).mockResolvedValueOnce(mockData);
 
     const { result } = renderHook(() => useCreateTransaction(), {

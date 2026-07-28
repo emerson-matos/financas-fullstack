@@ -19,7 +19,8 @@ vi.mock("next/link", () => ({
   }: {
     href: string;
     children: React.ReactNode;
-  } & {}) => (
+    disabled?: boolean;
+  }) => (
     <a
       href={href}
       data-testid={`link-${href}`}

@@ -33,9 +33,18 @@ describe("useAccounts", () => {
 
   it("should fetch accounts", async () => {
     const mockData = {
-      content: [{ id: "acc-1", identification: "Bank Account" }],
-      totalElements: 1,
-      totalPages: 1,
+      content: [{
+        id: "acc-1",
+        identification: "Bank Account",
+        user_id: "user-1",
+        kind: "CHECKING" as const,
+        currency: "BRL",
+        current_amount: 1000,
+        created_at: "2024-01-01",
+        updated_at: "2024-01-01",
+        deactivated_at: null,
+      }],
+      page: { size: 10, total_elements: 1, total_pages: 1, number: 0 },
     };
     vi.mocked(accountService.getAccounts).mockResolvedValueOnce(mockData);
 
@@ -52,14 +61,13 @@ describe("useAccounts", () => {
         sort: ["identification,asc"],
       })
     );
-    expect(result.current.data).toEqual([{ id: "acc-1", identification: "Bank Account" }]);
+    expect(result.current.data).toEqual(mockData.content);
   });
 
   it("should fetch accounts with custom params", async () => {
     const mockData = {
       content: [],
-      totalElements: 0,
-      totalPages: 0,
+      page: { size: 20, total_elements: 0, total_pages: 0, number: 2 },
     };
     vi.mocked(accountService.getAccounts).mockResolvedValueOnce(mockData);
 
@@ -86,7 +94,17 @@ describe("useAccount", () => {
   });
 
   it("should fetch single account", async () => {
-    const mockData = { id: "acc-123", identification: "Test Account" };
+    const mockData = {
+      id: "acc-123",
+      identification: "Test Account",
+      user_id: "user-1",
+      kind: "CHECKING" as const,
+      currency: "BRL",
+      current_amount: 0,
+      created_at: "2024-01-01",
+      updated_at: "2024-01-01",
+      deactivated_at: null,
+    };
     vi.mocked(accountService.getAccount).mockResolvedValueOnce(mockData);
 
     const { result } = renderHook(() => useAccount("acc-123"), {
@@ -115,7 +133,17 @@ describe("useCreateAccount", () => {
   });
 
   it("should create account and invalidate queries", async () => {
-    const mockData = { id: "acc-new", identification: "New Account" };
+    const mockData = {
+      id: "acc-new",
+      identification: "New Account",
+      user_id: "user-1",
+      kind: "CHECKING" as const,
+      currency: "BRL",
+      current_amount: 0,
+      created_at: "2024-01-01",
+      updated_at: "2024-01-01",
+      deactivated_at: null,
+    };
     vi.mocked(accountService.createAccount).mockResolvedValueOnce(mockData);
 
     const { result } = renderHook(() => useCreateAccount(), {

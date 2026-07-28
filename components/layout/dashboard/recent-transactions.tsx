@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TransactionList } from "@/components/layout/transactions/transaction-list";
 import { cn } from "@/lib/utils";
-import { ArrowRightIcon, ForwardIcon } from "lucide-react";
+import { ArrowRightIcon } from "lucide-react";
 export function RecentTransactions({ className }: { className?: string }) {
   return (
     <div className={cn("space-y-6 pt-8", className)}>

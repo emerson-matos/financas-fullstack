@@ -14,7 +14,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { useBudgets } from "@/hooks/use-budgets";
-import type { Budget, BudgetItem, BudgetItemInput } from "@/lib/types";
+import type { Budget, BudgetItem } from "@/lib/types";
 import { BudgetDelete } from "@/components/layout/budget/budget-delete";
 import { cn } from "@/lib/utils";
 
