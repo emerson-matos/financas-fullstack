@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
-import { BadRequestAlertException, NotFoundException } from "@/lib/api/errors";
+import {
+  BadRequestAlertException,
+  ForbiddenException,
+  NotFoundException,
+} from "@/lib/api/errors";
 import {
   paginate,
   findById,
@@ -9,6 +13,7 @@ import {
   update,
   deleteById,
 } from "@/lib/supabase/queries";
+import { createClient } from "@/lib/supabase/server";
 
 export async function GET(
   request: NextRequest,
@@ -91,6 +96,29 @@ export async function PUT(
         "Group Membership ID is required",
         "appGroupMembership",
         "idrequired",
+      );
+    }
+
+    const target = await findById("group_memberships", id);
+    if (!target) {
+      throw new NotFoundException(
+        "Group Membership not found",
+        "appGroupMembership",
+        "notfound",
+      );
+    }
+
+    const supabase = await createClient();
+    const { data: membership } = await supabase
+      .from("group_memberships")
+      .select("user_role")
+      .eq("group_id", target.group_id)
+      .eq("user_id", userId)
+      .single();
+
+    if (!membership || membership.user_role !== "admin") {
+      throw new ForbiddenException(
+        "You don't have permission to modify this group's members",
       );
     }
 
