@@ -1,7 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useTransactions, useTransaction, useCreateTransaction } from "./use-transactions";
+import {
+  useTransactions,
+  useTransaction,
+  useCreateTransaction,
+  useUpdateTransaction,
+  useDeleteTransaction,
+  useRecentTransactions,
+  useAllTransactions,
+  useBulkCreateTransactions,
+  useParseFileImport,
+  useTransactionsForChart,
+} from "./use-transactions";
 import { transactionService } from "@/lib/services/transactions";
 
 vi.mock("@/lib/services/transactions", () => ({
@@ -9,6 +20,10 @@ vi.mock("@/lib/services/transactions", () => ({
     getTransactions: vi.fn(),
     getTransaction: vi.fn(),
     createTransaction: vi.fn(),
+    updateTransaction: vi.fn(),
+    deleteTransaction: vi.fn(),
+    importTransactions: vi.fn(),
+    parseFileImport: vi.fn(),
   },
 }));
 
@@ -198,5 +213,226 @@ describe("useCreateTransaction", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
 
     expect(transactionService.createTransaction).toHaveBeenCalled();
+  });
+});
+
+const transaction = {
+  id: "tx-1",
+  name: "Test",
+  description: "Test transaction",
+  amount: 100,
+  transacted_at: "2024-01-01",
+  account_id: "acc-1",
+  kind: "DEBIT",
+  category_id: "cat-1",
+  user_id: "user-1",
+  deactivated_at: null,
+  created_at: "2024-01-01",
+  updated_at: "2024-01-01",
+};
+
+describe("useUpdateTransaction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should update a transaction and invalidate queries", async () => {
+    vi.mocked(transactionService.updateTransaction).mockResolvedValueOnce(
+      transaction,
+    );
+
+    const { result } = renderHook(() => useUpdateTransaction(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({
+      id: "tx-1",
+      data: { name: "Updated", categoryId: "cat-1" },
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(transactionService.updateTransaction).toHaveBeenCalledWith(
+      "tx-1",
+      expect.objectContaining({ name: "Updated", categoryId: "cat-1" }),
+    );
+  });
+
+  it("should strip the category when categoryId is missing", async () => {
+    vi.mocked(transactionService.updateTransaction).mockResolvedValueOnce(
+      transaction,
+    );
+
+    const { result } = renderHook(() => useUpdateTransaction(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({
+      id: "tx-1",
+      data: { name: "Updated", category: { id: "cat-1" } } as never,
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(transactionService.updateTransaction).toHaveBeenCalledWith(
+      "tx-1",
+      { name: "Updated" },
+    );
+  });
+});
+
+describe("useDeleteTransaction", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should delete a transaction and invalidate queries", async () => {
+    vi.mocked(transactionService.deleteTransaction).mockResolvedValueOnce(
+      undefined,
+    );
+
+    const { result } = renderHook(() => useDeleteTransaction(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate("tx-1");
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(transactionService.deleteTransaction).toHaveBeenCalledWith(
+      "tx-1",
+    );
+  });
+});
+
+describe("useRecentTransactions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should fetch the most recent transactions with a default limit", async () => {
+    vi.mocked(transactionService.getTransactions).mockResolvedValueOnce({
+      content: [transaction],
+      page: { size: 10, total_elements: 1, total_pages: 1, number: 0 },
+    });
+
+    const { result } = renderHook(() => useRecentTransactions(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(transactionService.getTransactions).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 0, size: 10 }),
+    );
+  });
+});
+
+describe("useAllTransactions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should fetch a large page of transactions", async () => {
+    vi.mocked(transactionService.getTransactions).mockResolvedValueOnce({
+      content: [],
+      page: { size: 1000, total_elements: 0, total_pages: 0, number: 0 },
+    });
+
+    const { result } = renderHook(() => useAllTransactions(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(transactionService.getTransactions).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 0, size: 1000 }),
+    );
+  });
+});
+
+describe("useTransactionsForChart", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should fetch a large page of transactions for charting", async () => {
+    vi.mocked(transactionService.getTransactions).mockResolvedValueOnce({
+      content: [],
+      page: { size: 1000, total_elements: 0, total_pages: 0, number: 0 },
+    });
+
+    const { result } = renderHook(() => useTransactionsForChart(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(transactionService.getTransactions).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 0, size: 1000 }),
+    );
+  });
+});
+
+describe("useBulkCreateTransactions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should import transactions and invalidate queries", async () => {
+    vi.mocked(transactionService.importTransactions).mockResolvedValueOnce([
+      transaction,
+    ]);
+
+    const { result } = renderHook(() => useBulkCreateTransactions(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate([
+      {
+        name: "New Transaction",
+        description: "Test",
+        amount: 100,
+        kind: "DEBIT",
+        transactedAt: "2024-01-01",
+        currency: "BRL",
+        accountId: "acc-1",
+      },
+    ]);
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(transactionService.importTransactions).toHaveBeenCalled();
+  });
+});
+
+describe("useParseFileImport", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should parse a file import request", async () => {
+    const mockResult = {
+      transactions: [],
+      statistics: { total: 0, valid: 0, invalid: 0 },
+      errors: [],
+    };
+    vi.mocked(transactionService.parseFileImport).mockResolvedValueOnce(
+      mockResult as never,
+    );
+
+    const { result } = renderHook(() => useParseFileImport(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({
+      accountId: "acc-1",
+      fileContent: "content",
+      fileName: "file.ofx",
+    } as never);
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(transactionService.parseFileImport).toHaveBeenCalled();
   });
 });

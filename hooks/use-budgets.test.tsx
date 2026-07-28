@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useBudgets, useBudget, useCreateBudget } from "./use-budgets";
+import {
+  useBudgets,
+  useBudget,
+  useCreateBudget,
+  useUpdateBudget,
+  useDeleteBudget,
+} from "./use-budgets";
 import { budgetService } from "@/lib/services/budgets";
 
 vi.mock("@/lib/services/budgets", () => ({
@@ -9,6 +15,8 @@ vi.mock("@/lib/services/budgets", () => ({
     getBudgets: vi.fn(),
     getBudget: vi.fn(),
     createBudget: vi.fn(),
+    updateBudget: vi.fn(),
+    deleteBudget: vi.fn(),
   },
 }));
 
@@ -177,5 +185,58 @@ describe("useCreateBudget", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
 
     expect(budgetService.createBudget).toHaveBeenCalled();
+  });
+});
+
+describe("useUpdateBudget", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should update budget and invalidate queries", async () => {
+    const mockData = {
+      id: "budget-1",
+      name: "Updated Budget",
+      budget_items: [],
+      start_date: "2024-01-01",
+      end_date: "2024-12-31",
+      is_active: true,
+    };
+    vi.mocked(budgetService.updateBudget).mockResolvedValueOnce(mockData);
+
+    const { result } = renderHook(() => useUpdateBudget(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({
+      id: "budget-1",
+      data: { name: "Updated Budget" },
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(budgetService.updateBudget).toHaveBeenCalledWith("budget-1", {
+      name: "Updated Budget",
+    });
+  });
+});
+
+describe("useDeleteBudget", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should delete budget and invalidate queries", async () => {
+    vi.mocked(budgetService.deleteBudget).mockResolvedValueOnce(undefined);
+
+    const { result } = renderHook(() => useDeleteBudget(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate("budget-1");
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(budgetService.deleteBudget).toHaveBeenCalledWith("budget-1");
   });
 });

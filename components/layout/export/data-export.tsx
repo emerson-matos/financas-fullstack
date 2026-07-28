@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
 import { CalendarIcon, FileDown } from "lucide-react";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -64,7 +64,7 @@ export function DataExport() {
     },
   });
 
-  const exportType = form.watch("exportType");
+  const exportType = useWatch({ control: form.control, name: "exportType" });
   const showDateRange = exportType === "transactions";
 
   async function onSubmit(values: FormValues) {
