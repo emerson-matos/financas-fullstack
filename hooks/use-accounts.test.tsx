@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useAccounts, useAccount, useCreateAccount } from "./use-accounts";
+import {
+  useAccounts,
+  useAccount,
+  useCreateAccount,
+  useUpdateAccount,
+  useDeleteAccount,
+} from "./use-accounts";
 import { accountService } from "@/lib/services/accounts";
 
 vi.mock("@/lib/services/accounts", () => ({
@@ -9,6 +15,8 @@ vi.mock("@/lib/services/accounts", () => ({
     getAccounts: vi.fn(),
     getAccount: vi.fn(),
     createAccount: vi.fn(),
+    updateAccount: vi.fn(),
+    deleteAccount: vi.fn(),
   },
 }));
 
@@ -175,5 +183,61 @@ describe("useCreateAccount", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
 
     expect(accountService.createAccount).toHaveBeenCalled();
+  });
+});
+
+describe("useUpdateAccount", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should update account and invalidate queries", async () => {
+    const mockData = {
+      id: "acc-123",
+      identification: "Updated Account",
+      user_id: "user-1",
+      kind: "CHECKING" as const,
+      currency: "BRL",
+      current_amount: 0,
+      created_at: "2024-01-01",
+      updated_at: "2024-01-01",
+      deactivated_at: null,
+    };
+    vi.mocked(accountService.updateAccount).mockResolvedValueOnce(mockData);
+
+    const { result } = renderHook(() => useUpdateAccount(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate({
+      id: "acc-123",
+      data: { identification: "Updated Account" },
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(accountService.updateAccount).toHaveBeenCalledWith("acc-123", {
+      identification: "Updated Account",
+    });
+  });
+});
+
+describe("useDeleteAccount", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("should delete account and invalidate queries", async () => {
+    vi.mocked(accountService.deleteAccount).mockResolvedValueOnce(undefined);
+
+    const { result } = renderHook(() => useDeleteAccount(), {
+      wrapper: createWrapper(),
+    });
+
+    result.current.mutate("acc-123");
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(accountService.deleteAccount).toHaveBeenCalledWith("acc-123");
   });
 });

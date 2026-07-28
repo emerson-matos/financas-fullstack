@@ -120,7 +120,7 @@ function convertToCSV(data: Record<string, unknown>[]): string {
   return csvRows.join("\n");
 }
 
-export async function POST(_request: NextRequest) {
+export async function POST() {
   try {
     // Keep placeholder for custom export creation if needed later
     const { userId } = await requireAuth();

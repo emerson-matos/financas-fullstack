@@ -1,9 +1,8 @@
-import { NextRequest } from "next/server";
 import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { createClient } from "@/lib/supabase/server";
 
-export async function GET(_request: NextRequest) {
+export async function GET() {
   try {
     const { userId } = await requireAuth();
     const supabase = await createClient();

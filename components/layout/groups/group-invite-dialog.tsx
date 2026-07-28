@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,8 @@ export function GroupInviteDialog({
     },
   });
 
+  const role = useWatch({ control: form.control, name: "role" });
+
   const onSubmit = (values: InviteFormValues) => {
     if (!groupId) return;
 
@@ -108,7 +110,7 @@ export function GroupInviteDialog({
               onValueChange={(v) =>
                 form.setValue("role", v as "admin" | "member")
               }
-              value={form.watch("role")}
+              value={role}
             >
               <SelectTrigger>
                 <SelectValue />
