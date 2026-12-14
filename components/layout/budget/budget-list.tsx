@@ -14,6 +14,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { useBudgets } from "@/hooks/use-budgets";
+import { parseDateOnly } from "@/lib/date-only";
 import type { Budget, BudgetItem } from "@/lib/types";
 import { BudgetDelete } from "@/components/layout/budget/budget-delete";
 import { cn } from "@/lib/utils";
@@ -119,8 +120,8 @@ function BudgetCard({
         <div className="space-y-1">
           <CardTitle className="text-lg">{budget.name}</CardTitle>
           <CardDescription>
-            {new Date(budget.start_date).toLocaleDateString()} —{" "}
-            {new Date(budget.end_date).toLocaleDateString()}
+            {parseDateOnly(budget.start_date).toLocaleDateString()} —{" "}
+            {parseDateOnly(budget.end_date).toLocaleDateString()}
           </CardDescription>
         </div>
 

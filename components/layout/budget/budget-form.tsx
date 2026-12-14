@@ -52,6 +52,7 @@ import {
 import { useCategories } from "@/hooks/use-categories";
 import { useToast } from "@/hooks/use-toast";
 
+import { parseDateOnly } from "@/lib/date-only";
 import {
   budgetFormSchema,
   type BudgetFormValues,
@@ -123,8 +124,8 @@ export function BudgetForm({
 
     reset({
       name: budget.name,
-      start_date: new Date(budget.start_date),
-      end_date: new Date(budget.end_date),
+      start_date: parseDateOnly(budget.start_date),
+      end_date: parseDateOnly(budget.end_date),
       is_active: budget.is_active,
       budget_items: budget.budget_items.map((item) => ({
         category_id:
