@@ -29,7 +29,7 @@ Table of contents
    - Edit `.env.local` to include your Supabase keys and any Vercel / production variables (see Environment variables below).
 
 2. Start local Supabase (optional, for local dev):
-   - Start the local Supabase stack: `pnpm supabase:start` (this runs `npx supabase start`)
+   - Start the local Supabase stack: `pnpm supabase:start` (this runs `supabase start`)
    - Apply DB migrations (if any): `pnpm db:migrate`
    - Generate Supabase types: `pnpm supabase:types`
 

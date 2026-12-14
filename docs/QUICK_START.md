@@ -61,20 +61,20 @@ If you want to run Supabase locally for full offline development (requires Docke
 1. Start local Supabase:
    ```bash
    pnpm supabase:start
-   # alias for: npx supabase start
+   # alias for: supabase start
    ```
 
 2. Apply local DB migrations (if you have them):
    ```bash
    pnpm db:migrate
-   # alias for: npx supabase db push
+   # alias for: supabase db push --local
    ```
 
 3. Generate TypeScript types for Supabase schema:
    ```bash
    pnpm supabase:types
    # alias for:
-   # npx supabase gen types typescript > lib/supabase/types.ts
+   # supabase gen types typescript --local > lib/supabase/types.ts
    ```
 
 4. Stop the local Supabase stack when done:
@@ -120,12 +120,12 @@ While developing, most API logic lives under `app/api/**/route.ts` and interacts
   - Push local migrations:
     ```bash
     pnpm db:migrate
-    # npx supabase db push
+    # supabase db push --local
     ```
   - Push to production DB (uses `SUPABASE_DB_URL`):
     ```bash
     pnpm db:migrate:prod
-    # npx supabase db push --db-url "$SUPABASE_DB_URL"
+    # supabase db push --db-url "$SUPABASE_DB_URL"
     ```
 
 Use these when you change database schema or add new tables/columns.
