@@ -40,7 +40,11 @@
             pnpm
 
             # --- Supabase ---
-            supabase-cli
+            # Not from nixpkgs: the CLI comes from the `supabase` devDependency
+            # (node_modules/.bin, same version as CI). nixpkgs' supabase-cli is
+            # v2, where `db push` without --local targets the LINKED REMOTE
+            # project; the package.json scripts assume v3 (local by default).
+            # The npm binary needs `programs.nix-ld.enable = true` on NixOS.
 
             # --- TypeScript / JS tooling ---
             typescript
@@ -73,7 +77,11 @@
 
             echo "🚀 Next.js + Supabase dev shell ready"
             echo "Node: $(node --version)"
-            echo "Supabase: $(supabase --version)"
+            if supabase --version >/dev/null 2>&1; then
+              echo "Supabase: $(supabase --version)"
+            else
+              echo "⚠️  Supabase CLI not runnable: run 'pnpm install'; on NixOS enable programs.nix-ld"
+            fi
           '';
         };
       }
