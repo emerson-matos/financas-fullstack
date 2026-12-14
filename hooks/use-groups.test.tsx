@@ -18,7 +18,7 @@ import {
 } from "./use-groups";
 import { groupsService } from "@/lib/services/groups";
 import { api } from "@/lib/api";
-import type { Group } from "@/lib/types";
+import type { Group, GroupInvite } from "@/lib/types";
 
 vi.mock("@/lib/services/groups", () => ({
   groupsService: {
@@ -202,7 +202,7 @@ describe("useCreateGroupInvite", () => {
 
   it("should create an invite", async () => {
     vi.mocked(groupsService.createGroupInvite).mockResolvedValueOnce({
-      data: { id: "inv-1" },
+      data: { id: "inv-1" } as GroupInvite,
     });
 
     const { result } = renderHook(() => useCreateGroupInvite(), {

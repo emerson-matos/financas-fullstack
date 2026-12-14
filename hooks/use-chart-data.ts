@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { format, subMonths } from "date-fns";
+import { format, parseISO, subMonths } from "date-fns";
 import { api } from "@/lib/api";
 import type { PageResponse, Transaction } from "@/lib/types";
 
@@ -54,7 +54,14 @@ export const useChartData = (accountId?: string) => {
           acc: { [key: string]: { debit: number; credit: number } },
           transaction: Transaction,
         ) => {
-          const month = format(new Date(transaction.transacted_at), "yyyy-MM");
+          // parseISO reads date-only strings ("2024-06-01") as local midnight;
+          // new Date() reads them as UTC, shifting them to the previous day
+          // (and month) in negative-offset timezones such as America/Sao_Paulo.
+          const transactedAt =
+            typeof transaction.transacted_at === "string"
+              ? parseISO(transaction.transacted_at)
+              : transaction.transacted_at;
+          const month = format(transactedAt, "yyyy-MM");
 
           // Only process if within our last 6 months window
           if (!acc[month]) return acc;
@@ -75,8 +82,8 @@ export const useChartData = (accountId?: string) => {
 
       return Object.keys(groupedData)
         .map((month) => ({
-          month: format(new Date(month), "MMM"),
-          date: new Date(month),
+          month: format(parseISO(`${month}-01`), "MMM"),
+          date: parseISO(`${month}-01`),
           debit: groupedData[month].debit,
           credit: groupedData[month].credit,
         }))

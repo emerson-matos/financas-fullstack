@@ -14,6 +14,7 @@ import {
   useTransactionsForChart,
 } from "./use-transactions";
 import { transactionService } from "@/lib/services/transactions";
+import type { UpdateTransactionRequest } from "@/lib/types";
 
 vi.mock("@/lib/services/transactions", () => ({
   transactionService: {
@@ -247,7 +248,7 @@ describe("useUpdateTransaction", () => {
 
     result.current.mutate({
       id: "tx-1",
-      data: { name: "Updated", categoryId: "cat-1" },
+      data: { name: "Updated", categoryId: "cat-1" } as UpdateTransactionRequest,
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
