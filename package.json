@@ -75,6 +75,7 @@
     "tailwindcss": "^4.3.5",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
+    "vite": "^8.1.5",
     "vitest": "^5.1.2"
   }
 }
