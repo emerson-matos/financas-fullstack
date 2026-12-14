@@ -9,6 +9,7 @@ import type {
 } from "@/lib/types";
 
 import { api } from "@/lib/api";
+import { formatDateOnly } from "@/lib/date-only";
 
 export const transactionService = {
   async getTransactions(params: TransactionFilter = {}) {
@@ -18,8 +19,8 @@ export const transactionService = {
         size: params.size,
         search: params.search,
         sort: params.sort?.join(","),
-        start_date: params.startDate?.toISOString().split("T")[0],
-        end_date: params.endDate?.toISOString().split("T")[0],
+        start_date: params.startDate && formatDateOnly(params.startDate),
+        end_date: params.endDate && formatDateOnly(params.endDate),
         account_id: params.accountId,
       },
     });
