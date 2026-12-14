@@ -27,6 +27,12 @@ jobs:
   migrate:
     name: Push migrations to remote
     runs-on: ubuntu-latest
+    # Supabase secrets live in GitHub Environments, not repository secrets:
+    #  - supabase-production: deployment branch policy = main only, so a PR
+    #    that edits this file still cannot get the credentials that apply.
+    #  - supabase-dryrun: any branch, but every run waits for the owner's
+    #    approval (check the PR does not change .github/workflows/ first).
+    environment: ${{ github.event_name == 'pull_request' && 'supabase-dryrun' || 'supabase-production' }}
 
     steps:
       - uses: actions/checkout@v7
