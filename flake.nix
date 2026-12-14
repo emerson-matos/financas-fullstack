@@ -60,7 +60,7 @@
             ## IA
             claude-code
             opencode
-            antigravity-fhs
+            antigravity-ide-fhs
             google-chrome
 
             # --- Utilities ---
