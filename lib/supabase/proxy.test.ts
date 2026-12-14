@@ -87,6 +87,31 @@ describe("updateSession", () => {
     expect(res.headers.get("location")).toBeNull();
   });
 
+  it("marks authenticated API responses as private and uncacheable", async () => {
+    mockUser = { id: "user-1" };
+    const res = await updateSession(req("/api/budgets"));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe(
+      "private, no-cache, no-store, max-age=0, must-revalidate",
+    );
+  });
+
+  it("keeps the library's cache headers on authenticated API responses that refreshed the session", async () => {
+    mockUser = { id: "user-1" };
+    failRefresh = true; // reuses the setAll path: library passes its headers
+    const res = await updateSession(req("/api/budgets"));
+
+    expect(res.headers.get("Cache-Control")).toBe(LIB_CACHE_HEADERS["Cache-Control"]);
+    expect(res.headers.get("Pragma")).toBe("no-cache");
+  });
+
+  it("leaves public API routes cacheable", async () => {
+    const res = await updateSession(req("/api/og"));
+
+    expect(res.headers.get("Cache-Control")).toBeNull();
+  });
+
   it("skips the auth check for public routes", async () => {
     const res = await updateSession(req("/auth/login"));
     expect(res.status).toBe(200);

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { NO_STORE_CACHE_CONTROL } from "@/lib/api/handlers";
 
 // Routes that don't require authentication (O(1) lookup)
 const PUBLIC_ROUTES = new Set([
@@ -149,6 +150,14 @@ export async function updateSession(request: NextRequest) {
       supabaseResponse,
       authCacheHeaders,
     );
+  }
+
+  // Every authenticated API response is per-user. Headers set on the
+  // NextResponse.next() returned here reach the final response, so this also
+  // covers route handlers that build their own NextResponse. Keep the
+  // library's value when it set one (it is at least as strict).
+  if (pathname.startsWith("/api") && !authCacheHeaders["Cache-Control"]) {
+    supabaseResponse.headers.set("Cache-Control", NO_STORE_CACHE_CONTROL);
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
