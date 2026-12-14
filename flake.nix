@@ -43,7 +43,7 @@
             supabase-cli
 
             # --- TypeScript / JS tooling ---
-            typescript-go
+            typescript
             # typescript-language-server
             vscode-langservers-extracted
             tailwindcss-language-server
