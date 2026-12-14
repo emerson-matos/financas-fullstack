@@ -90,8 +90,8 @@ describe("budgetService", () => {
     it("should create a new budget", async () => {
       const payload: BudgetCreatePayload = {
         name: "New Budget",
-        start_date: new Date("2024-01-01"),
-        end_date: new Date("2024-12-31"),
+        start_date: new Date(2024, 0, 1),
+        end_date: new Date(2024, 11, 31),
         is_active: true,
         budget_items: [{ category_id: "cat-1", amount: 500 }],
       };
@@ -109,8 +109,8 @@ describe("budgetService", () => {
 
       expect(mockApi.post).toHaveBeenCalledWith("/budgets", {
         name: "New Budget",
-        start_date: "2024-01-01T00:00:00.000Z",
-        end_date: "2024-12-31T00:00:00.000Z",
+        start_date: "2024-01-01",
+        end_date: "2024-12-31",
         is_active: true,
         budget_items: expect.arrayContaining([
           expect.objectContaining({
@@ -128,8 +128,8 @@ describe("budgetService", () => {
     it("should update a budget", async () => {
       const payload: Partial<BudgetCreatePayload> = {
         name: "Updated Budget",
-        start_date: new Date("2024-06-01"),
-        end_date: new Date("2024-06-30"),
+        start_date: new Date(2024, 5, 1),
+        end_date: new Date(2024, 5, 30),
       };
       const mockResponse = { id: "budget-123", ...payload };
       mockApi.put.mockResolvedValueOnce({ data: mockResponse });
@@ -141,8 +141,8 @@ describe("budgetService", () => {
         expect.objectContaining({
           id: "budget-123",
           name: "Updated Budget",
-          start_date: "2024-06-01T00:00:00.000Z",
-          end_date: "2024-06-30T00:00:00.000Z",
+          start_date: "2024-06-01",
+          end_date: "2024-06-30",
         }),
       );
       expect(result).toEqual(mockResponse);

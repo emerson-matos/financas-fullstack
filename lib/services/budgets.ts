@@ -1,6 +1,7 @@
 import type { Budget, BudgetCreatePayload, PageResponse } from "@/lib/types";
 
 import { api } from "@/lib/api";
+import { formatDateOnly } from "@/lib/date-only";
 
 export const budgetService = {
   async getBudgets(params: {
@@ -26,8 +27,8 @@ export const budgetService = {
   async createBudget(data: BudgetCreatePayload) {
     const request = {
       ...data,
-      start_date: data.start_date.toISOString(),
-      end_date: data.end_date.toISOString(),
+      start_date: formatDateOnly(data.start_date),
+      end_date: formatDateOnly(data.end_date),
       budget_items: data.budget_items.map((item) => ({
         ...item,
         category: { id: item.category_id },
@@ -41,8 +42,8 @@ export const budgetService = {
     const request = {
       id: id,
       ...data,
-      start_date: data.start_date ? data.start_date.toISOString() : undefined,
-      end_date: data.end_date ? data.end_date.toISOString() : undefined,
+      start_date: data.start_date ? formatDateOnly(data.start_date) : undefined,
+      end_date: data.end_date ? formatDateOnly(data.end_date) : undefined,
       budget_items: data.budget_items?.map((item) => ({
         ...item,
         category: { id: item.category_id },
