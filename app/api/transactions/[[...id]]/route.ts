@@ -221,8 +221,32 @@ export async function PUT(
 
     const body = await request.json();
 
+    // Map the client payload to columns explicitly (same shape as POST:
+    // `account: { id }` / `category: { id } | null`). Never spread the body:
+    // nested objects are not columns (the update failed with a 500), and a
+    // spread would let a client write any column, e.g. created_by or
+    // deactivated_at.
+    const updateData: Record<string, unknown> = {};
+    for (const field of [
+      "name",
+      "description",
+      "currency",
+      "kind",
+      "transacted_at",
+      "amount",
+      "group_id",
+    ] as const) {
+      if (body[field] !== undefined) updateData[field] = body[field];
+    }
+    const accountId = body.account?.id ?? body.account_id;
+    if (accountId !== undefined) updateData.account_id = accountId;
+    if ("category" in body) {
+      updateData.category_id = body.category?.id ?? null;
+    } else if ("category_id" in body) {
+      updateData.category_id = body.category_id ?? null;
+    }
+
     // Ensure amount sign matches kind if both are provided
-    const updateData = { ...body };
     if (body.amount !== undefined && body.kind) {
       let amount = Number(body.amount) || 0;
       if (body.kind === "DEBIT" && amount > 0) {
