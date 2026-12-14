@@ -14,9 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Pinned: keep in sync with the `supabase` devDependency in package.json.
+      # `latest` silently moved to CLI v3 (2026-11-02), which cannot load a
+      # config.toml with an [inbucket] section and makes `db push` target the
+      # local stack unless `--remote` is passed.
       - uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: 2.109.1
 
       - name: Link project (force IPv4)
         run: supabase link --project-ref $SUPABASE_PROJECT_ID
