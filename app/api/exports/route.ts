@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createErrorResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { createClient } from "@/lib/supabase/server";
+import { parseDateRangeParams } from "@/lib/api/date-range";
+import { appCalendarDate } from "@/lib/app-time-zone";
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,13 +13,17 @@ export async function GET(request: NextRequest) {
     // Extract export parameters
     const exportFormat = searchParams.get("format") || "csv"; // csv, json
     const entityType = searchParams.get("type") || "transactions"; // transactions, accounts, budgets
-    const startDate = searchParams.get("startDate");
-    const endDate = searchParams.get("endDate");
+    // Inclusive São Paulo calendar days, "yyyy-MM-dd" (see parseDateRangeParams)
+    const range = parseDateRangeParams(
+      searchParams.get("startDate"),
+      searchParams.get("endDate"),
+      "export",
+    );
 
     const supabase = await createClient();
 
     let data: Record<string, unknown>[] = [];
-    const filename = `${entityType}_export_${new Date().toISOString().split("T")[0]}`;
+    const filename = `${entityType}_export_${appCalendarDate(new Date())}`;
 
     if (entityType === "transactions") {
       // Note: transactions table doesn't have user_id column.
@@ -34,11 +40,11 @@ export async function GET(request: NextRequest) {
         .is("deactivated_at", null)
         .order("transacted_at", { ascending: false });
 
-      if (startDate) {
-        query = query.gte("transacted_at", startDate);
+      if (range.gte) {
+        query = query.gte("transacted_at", range.gte);
       }
-      if (endDate) {
-        query = query.lte("transacted_at", endDate);
+      if (range.lt) {
+        query = query.lt("transacted_at", range.lt);
       }
 
       const { data: transactions, error } = await query;

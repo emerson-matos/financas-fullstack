@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { createClient } from "@/lib/supabase/server";
+import { parseDateRangeParams } from "@/lib/api/date-range";
+import { appMonthKey } from "@/lib/app-time-zone";
 
 interface MonthlySummary {
   month: string;
@@ -17,8 +19,12 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
 
     const { searchParams } = new URL(request.url);
-    const startDate = searchParams.get("start_date");
-    const endDate = searchParams.get("end_date");
+    // Inclusive São Paulo calendar days (see parseDateRangeParams)
+    const range = parseDateRangeParams(
+      searchParams.get("start_date"),
+      searchParams.get("end_date"),
+      "monthlySummary",
+    );
 
     // Query transactions with category info, grouped by month
     let query = supabase
@@ -33,11 +39,11 @@ export async function GET(request: NextRequest) {
       )
       .is("deactivated_at", null);
 
-    if (startDate) {
-      query = query.gte("transacted_at", startDate);
+    if (range.gte) {
+      query = query.gte("transacted_at", range.gte);
     }
-    if (endDate) {
-      query = query.lte("transacted_at", endDate);
+    if (range.lt) {
+      query = query.lt("transacted_at", range.lt);
     }
 
     const { data: transactions, error } = await query;
@@ -55,8 +61,8 @@ export async function GET(request: NextRequest) {
     >();
 
     for (const tx of transactions || []) {
-      const date = new Date(tx.transacted_at);
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+      // Bucket by São Paulo month; the server itself runs in UTC.
+      const monthKey = appMonthKey(tx.transacted_at);
 
       if (tx.kind === "TRANSFER") {
         continue;

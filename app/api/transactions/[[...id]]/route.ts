@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/api/auth";
 import { BadRequestAlertException, NotFoundException } from "@/lib/api/errors";
 import { create, update, deleteById } from "@/lib/supabase/queries";
 import { createClient } from "@/lib/supabase/server";
+import { parseDateRangeParams } from "@/lib/api/date-range";
 
 export async function GET(
   request: NextRequest,
@@ -59,16 +60,19 @@ export async function GET(
       )
       .is("deactivated_at", null);
 
-    // Handle date range filters
-    const startDate = searchParams.get("start_date");
-    const endDate = searchParams.get("end_date");
+    // Date range: inclusive São Paulo calendar days (see parseDateRangeParams)
+    const range = parseDateRangeParams(
+      searchParams.get("start_date"),
+      searchParams.get("end_date"),
+      "appTransaction",
+    );
     const accountId = searchParams.get("account_id");
 
-    if (startDate) {
-      query = query.gte("transacted_at", startDate);
+    if (range.gte) {
+      query = query.gte("transacted_at", range.gte);
     }
-    if (endDate) {
-      query = query.lte("transacted_at", endDate);
+    if (range.lt) {
+      query = query.lt("transacted_at", range.lt);
     }
     if (accountId) {
       query = query.eq("account_id", accountId);
