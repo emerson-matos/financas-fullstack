@@ -5,6 +5,14 @@ on:
     branches: [main]
     paths:
       - supabase/migrations/**
+  # PRs always dry-run: verifies the CLI setup and shows which migrations the
+  # merge would apply, without changing the database.
+  pull_request:
+    branches: [main]
+    paths:
+      - supabase/migrations/**
+      - supabase/config.toml
+      - .github/workflows/migrate.yml
   # Manual run from the Actions tab. Defaults to a dry run, which shows the
   # target project and pending migrations without applying anything: use it to
   # check the CLI setup after changing the version or flags.
@@ -47,16 +55,17 @@ jobs:
       - name: Push migrations
         # v3: `--remote` (bare) targets the linked project / SUPABASE_PROJECT_ID;
         # `--yes` is required for non-interactive hosted mutations.
-        # DRY_RUN is only "true" for a manual run with the box ticked; pushes
-        # to main always apply.
+        # Only a push to main applies. PRs always dry-run; manual runs dry-run
+        # unless the box is unticked.
         run: |
-          if [ "$DRY_RUN" = "true" ]; then
-            supabase db push --remote --yes --dry-run
-          else
+          # Fail safe: anything other than an explicit "false" is a dry run.
+          if [ "$DRY_RUN" = "false" ]; then
             supabase db push --remote --yes
+          else
+            supabase db push --remote --yes --dry-run
           fi
         env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
