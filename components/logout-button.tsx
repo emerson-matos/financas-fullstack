@@ -15,8 +15,18 @@ export function LogoutButton({ asChild, children }: LogoutButtonProps) {
 
   const logout = async () => {
     const supabase = createClient()
-    await supabase.auth.signOut()
+    // signOut() (global scope) revokes the session on the Auth server, but
+    // supabase-js only clears the local session cookies when that call
+    // succeeds or returns 401/403/404. On a network or CSP failure the user
+    // would stay logged in, so always fall back to clearing the local session.
+    const { error } = await supabase.auth.signOut()
+    if (error) {
+      console.error('Global sign-out failed, clearing local session:', error)
+      await supabase.auth.signOut({ scope: 'local' })
+    }
     router.push('/auth/login')
+    // Drop cached server components rendered for the signed-in user.
+    router.refresh()
   }
 
   if (asChild) {

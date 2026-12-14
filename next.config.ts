@@ -1,5 +1,18 @@
 import type { NextConfig } from "next";
 
+// The browser talks to Supabase directly (signInWithPassword, signUp,
+// resetPasswordForEmail, updateUser, realtime), so the CSP must allow the
+// project's origin in connect-src: HTTPS for REST/auth and WSS for realtime.
+// Derived from NEXT_PUBLIC_SUPABASE_URL so local dev (localhost:54321) and
+// production use the right origin; falls back to any *.supabase.co project.
+function supabaseConnectSources(): string {
+  const raw = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!raw) return "https://*.supabase.co wss://*.supabase.co";
+  const url = new URL(raw);
+  const ws = url.protocol === "https:" ? "wss:" : "ws:";
+  return `${url.origin} ${ws}//${url.host}`;
+}
+
 const nextConfig: NextConfig = {
   // Enable React strict mode for better development experience
   reactStrictMode: true,
@@ -34,8 +47,9 @@ const nextConfig: NextConfig = {
       https://www.google-analytics.com 
       https://*.google-analytics.com;
 
-    connect-src 'self' 
-      http://localhost:54321 
+    connect-src 'self'
+      ${supabaseConnectSources()}
+      http://localhost:54321
       ws://localhost:54321 
       wss://localhost:54321
       https://www.googletagmanager.com 
