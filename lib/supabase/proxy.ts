@@ -36,6 +36,29 @@ function isProtectedRoute(pathname: string): boolean {
   return pathname.startsWith("/dashboard") || pathname.startsWith("/api");
 }
 
+// Carry the auth cookies @supabase/ssr wrote during getUser() (e.g. deleting
+// the sb-*-auth-token cookies after a failed refresh) and its no-cache headers
+// onto a response we build ourselves. Without this, the browser keeps a dead
+// session cookie and every request repeats the failed refresh.
+function withAuthState(
+  response: NextResponse,
+  supabaseResponse: NextResponse,
+  authCacheHeaders: Record<string, string>,
+): NextResponse {
+  supabaseResponse.cookies
+    .getAll()
+    .forEach((cookie) => response.cookies.set(cookie));
+  Object.entries(authCacheHeaders).forEach(([key, value]) =>
+    response.headers.set(key, value),
+  );
+  // Auth-dependent responses must never be cached by a shared cache. Keep the
+  // library's stricter value when it provided one.
+  if (!authCacheHeaders["Cache-Control"]) {
+    response.headers.set("Cache-Control", "private, no-store");
+  }
+  return response;
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -53,6 +76,13 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  // Cache headers (Cache-Control/Expires/Pragma) that @supabase/ssr asks us to
+  // set whenever it writes auth cookies, so a CDN never caches one user's
+  // session for another. The library only passes them on the first setAll call
+  // per client, so keep them here and re-apply them if supabaseResponse is
+  // rebuilt by a later call.
+  const authCacheHeaders: Record<string, string> = {};
+
   // With Fluid compute, don't put this client in a global environment
   // variable. Always create a new one on each request.
   const supabase = createServerClient(
@@ -63,7 +93,7 @@ export async function updateSession(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value),
           );
@@ -72,6 +102,10 @@ export async function updateSession(request: NextRequest) {
           });
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options),
+          );
+          Object.assign(authCacheHeaders, headers);
+          Object.entries(authCacheHeaders).forEach(([key, value]) =>
+            supabaseResponse.headers.set(key, value),
           );
         },
       },
@@ -84,7 +118,9 @@ export async function updateSession(request: NextRequest) {
 
   // IMPORTANT: If you remove getUser() and you use server-side rendering
   // with the Supabase client, your users may be randomly logged out.
-  // Note: getClaims() is deprecated, use getUser() instead
+  // getUser() validates the session against the Supabase Auth server on every
+  // request (catching revoked sessions). The official example uses getClaims(),
+  // which only verifies the JWT, so keep getUser() here as the stricter check.
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -93,9 +129,13 @@ export async function updateSession(request: NextRequest) {
   if (!user && isProtectedRoute(pathname)) {
     // For API routes, return 401 Unauthorized
     if (pathname.startsWith("/api")) {
-      return NextResponse.json(
-        { error: "Unauthorized", statusCode: 401 },
-        { status: 401 },
+      return withAuthState(
+        NextResponse.json(
+          { error: "Unauthorized", statusCode: 401 },
+          { status: 401 },
+        ),
+        supabaseResponse,
+        authCacheHeaders,
       );
     }
 
@@ -104,7 +144,11 @@ export async function updateSession(request: NextRequest) {
     url.pathname = "/auth/login";
     // Store the original URL to redirect back after login
     url.searchParams.set("redirectTo", pathname);
-    return NextResponse.redirect(url);
+    return withAuthState(
+      NextResponse.redirect(url),
+      supabaseResponse,
+      authCacheHeaders,
+    );
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
