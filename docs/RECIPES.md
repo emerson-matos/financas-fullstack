@@ -33,25 +33,25 @@ Use these as copy-paste snippets. If you need a longer how-to for any item, ask 
 Start the local Supabase stack (uses the Supabase CLI / Docker):
 
 ```migration-to-next/docs/RECIPES.md#L1-20
-pnpm supabase:start      # runs `npx supabase start`
+pnpm supabase:start      # runs `supabase start`
 ```
 
 Apply local migrations (push schema changes to local Supabase):
 
 ```migration-to-next/docs/RECIPES.md#L21-40
-pnpm db:migrate          # alias: npx supabase db push
+pnpm db:migrate          # alias: supabase db push --local
 ```
 
 Stop local Supabase:
 
 ```migration-to-next/docs/RECIPES.md#L41-60
-pnpm supabase:stop       # runs `npx supabase stop`
+pnpm supabase:stop       # runs `supabase stop`
 ```
 
 Seed (if you have seed scripts configured):
 
 ```migration-to-next/docs/RECIPES.md#L61-80
-pnpm db:seed             # runs `npx supabase db reset --sql-paths ./seed.sql`
+pnpm db:seed             # runs `supabase db reset --sql-paths ./seed.sql`
 ```
 
 ---
@@ -62,7 +62,7 @@ Regenerate typed definitions from your Supabase schema (useful after schema or f
 
 ```migration-to-next/docs/RECIPES.md#L81-100
 pnpm supabase:types
-# -> npx supabase gen types typescript > lib/supabase/types.ts
+# -> supabase gen types typescript --local > lib/supabase/types.ts
 ```
 
 Check-in: `lib/supabase/types.ts` is usually generated and helpful for typesafe queries used by the services.
@@ -129,7 +129,7 @@ C. Browser (preferred for session-cookie-based flows)
 Reset local DB (uses Supabase CLI; this will drop data):
 
 ```migration-to-next/docs/RECIPES.md#L161-180
-pnpm db:reset            # alias for npx supabase db reset
+pnpm db:reset            # alias for supabase db reset --local
 # Or if you have a specific seed flow:
 pnpm db:seed
 ```

@@ -37,9 +37,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Pinned: keep in sync with the `supabase` devDependency in package.json.
-      # Never use `latest`: major CLI releases change defaults (v3 made
+      # Pinned. Never use `latest`: major CLI releases change defaults (v3 made
       # `db push` target the local stack unless `--remote` is passed).
+      # Local dev uses nixpkgs' supabase-cli (flake.nix), which may lag behind;
+      # this job always passes an explicit target, so it doesn't depend on it.
       - uses: supabase/setup-cli@v3
         with:
           version: 3.6.0
