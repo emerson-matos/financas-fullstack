@@ -29,7 +29,6 @@
     "@supabase/supabase-js": "^2.120.0",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-query-devtools": "^5.108.7",
-    "@theme-toggles/react": "^5.0.5",
     "@vercel/speed-insights": "^2.1.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -75,6 +74,7 @@
     "tailwindcss": "^4.3.5",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
+    "vite": "^8.1.5",
     "vitest": "^5.1.2"
   }
 }
