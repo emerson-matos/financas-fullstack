@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DataExport } from "./data-export";
+import { buildExportUrl, DataExport } from "./data-export";
 // Mock the toast hook
 vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({
@@ -37,5 +37,39 @@ describe("DataExport", () => {
     // Check that default values are selected
     expect(screen.getByDisplayValue("Transações")).toBeTruthy();
     expect(screen.getByDisplayValue("CSV (Excel)")).toBeTruthy();
+  });
+});
+
+describe("buildExportUrl", () => {
+  it("sends the picked local calendar days, not UTC instants", () => {
+    // The calendar picker yields local midnight; toISOString() would send
+    // "2026-12-01T03:00:00.000Z" in São Paulo and "2026-11-30T15:00:00.000Z"
+    // in Tokyo.
+    expect(
+      buildExportUrl({
+        exportType: "transactions",
+        format: "csv",
+        startDate: new Date(2026, 11, 1),
+        endDate: new Date(2026, 11, 31),
+      }),
+    ).toBe(
+      "/exports?type=transactions&format=csv&startDate=2026-12-01&endDate=2026-12-31",
+    );
+  });
+
+  it("keeps the day for a late-evening date", () => {
+    expect(
+      buildExportUrl({
+        exportType: "transactions",
+        format: "json",
+        endDate: new Date(2026, 10, 30, 22, 30),
+      }),
+    ).toBe("/exports?type=transactions&format=json&endDate=2026-11-30");
+  });
+
+  it("omits dates that were not picked", () => {
+    expect(buildExportUrl({ exportType: "accounts", format: "csv" })).toBe(
+      "/exports?type=accounts&format=csv",
+    );
   });
 });

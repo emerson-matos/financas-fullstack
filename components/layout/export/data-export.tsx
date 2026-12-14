@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { formatDateOnly } from "@/lib/date-only";
 import { downloadFile } from "@/lib/file-download";
 
 const formSchema = z.object({
@@ -51,6 +52,23 @@ const formSchema = z.object({
 });
 
 type FormValues = z.infer<typeof formSchema>;
+
+/**
+ * The export API takes inclusive local calendar days ("yyyy-MM-dd"), not
+ * instants: `toISOString()` of the picked local midnight lands on the previous
+ * UTC day east of UTC, and the end date was compared as UTC midnight, which
+ * dropped (almost) the whole last day.
+ */
+export function buildExportUrl(values: FormValues): string {
+  let url = `/exports?type=${values.exportType}&format=${values.format}`;
+  if (values.startDate) {
+    url += `&startDate=${formatDateOnly(values.startDate)}`;
+  }
+  if (values.endDate) {
+    url += `&endDate=${formatDateOnly(values.endDate)}`;
+  }
+  return url;
+}
 
 export function DataExport() {
   const { toast } = useToast();
@@ -70,13 +88,7 @@ export function DataExport() {
   async function onSubmit(values: FormValues) {
     setIsDownloading(true);
     try {
-      let url = `/exports?type=${values.exportType}&format=${values.format}`;
-      if (values.startDate) {
-        url += `&startDate=${values.startDate.toISOString()}`;
-      }
-      if (values.endDate) {
-        url += `&endDate=${values.endDate.toISOString()}`;
-      }
+      const url = buildExportUrl(values);
 
       const filename = `${values.exportType}_export_${format(
         new Date(),
