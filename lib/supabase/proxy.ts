@@ -53,6 +53,13 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
+  // Cache headers (Cache-Control/Expires/Pragma) that @supabase/ssr asks us to
+  // set whenever it writes auth cookies, so a CDN never caches one user's
+  // session for another. The library only passes them on the first setAll call
+  // per client, so keep them here and re-apply them if supabaseResponse is
+  // rebuilt by a later call.
+  const authCacheHeaders: Record<string, string> = {};
+
   // With Fluid compute, don't put this client in a global environment
   // variable. Always create a new one on each request.
   const supabase = createServerClient(
@@ -63,7 +70,7 @@ export async function updateSession(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value),
           );
@@ -72,6 +79,10 @@ export async function updateSession(request: NextRequest) {
           });
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options),
+          );
+          Object.assign(authCacheHeaders, headers);
+          Object.entries(authCacheHeaders).forEach(([key, value]) =>
+            supabaseResponse.headers.set(key, value),
           );
         },
       },
@@ -84,7 +95,9 @@ export async function updateSession(request: NextRequest) {
 
   // IMPORTANT: If you remove getUser() and you use server-side rendering
   // with the Supabase client, your users may be randomly logged out.
-  // Note: getClaims() is deprecated, use getUser() instead
+  // getUser() validates the session against the Supabase Auth server on every
+  // request (catching revoked sessions). The official example uses getClaims(),
+  // which only verifies the JWT, so keep getUser() here as the stricter check.
   const {
     data: { user },
   } = await supabase.auth.getUser();
