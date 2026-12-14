@@ -5,6 +5,15 @@ on:
     branches: [main]
     paths:
       - supabase/migrations/**
+  # Manual run from the Actions tab. Defaults to a dry run, which shows the
+  # target project and pending migrations without applying anything: use it to
+  # check the CLI setup after changing the version or flags.
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (show target and pending migrations, apply nothing)"
+        type: boolean
+        default: true
 
 jobs:
   migrate:
@@ -28,11 +37,26 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
 
+      - name: Show remote migration status
+        run: supabase migration list --remote
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+
       - name: Push migrations
         # v3: `--remote` (bare) targets the linked project / SUPABASE_PROJECT_ID;
         # `--yes` is required for non-interactive hosted mutations.
-        run: supabase db push --remote --yes
+        # DRY_RUN is only "true" for a manual run with the box ticked; pushes
+        # to main always apply.
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            supabase db push --remote --yes --dry-run
+          else
+            supabase db push --remote --yes
+          fi
         env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
