@@ -15,6 +15,7 @@ import type { ChartConfig } from "@/components/ui/chart";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMonthlySummary } from "@/hooks/use-monthly-summary";
+import { formatBRL } from "@/lib/utils";
 
 interface MonthlyData {
   name: string;
@@ -87,13 +88,13 @@ const CustomTooltip = (props: TooltipProps) => {
           <span
             className={`font-medium ${netTotal >= 0 ? "text-green-600" : "text-destructive"}`}
           >
-            R$ {Math.abs(netTotal).toFixed(2)}
+            {formatBRL(Math.abs(netTotal))}
           </span>
         </div>
         {positiveItems.length > 0 && (
           <div className="space-y-1 mb-3">
             <div className="text-xs font-medium text-green-600 mb-2">
-              Receitas (R$ {totalPositive.toFixed(2)}):
+              Receitas ({formatBRL(totalPositive)}):
             </div>
             {positiveItems.map((item) => {
               const categoryName = item.dataKey.replace("-positive", "");
@@ -112,7 +113,7 @@ const CustomTooltip = (props: TooltipProps) => {
                     </span>
                   </div>
                   <span className="text-green-600 ml-2 font-medium">
-                    R$ {item.value.toFixed(2)}
+                    {formatBRL(item.value)}
                   </span>
                 </div>
               );
@@ -122,7 +123,7 @@ const CustomTooltip = (props: TooltipProps) => {
         {negativeItems.length > 0 && (
           <div className="space-y-1">
             <div className="text-xs font-medium text-destructive mb-2">
-              Despesas (R$ {totalNegative.toFixed(2)}):
+              Despesas ({formatBRL(totalNegative)}):
             </div>
             {negativeItems.map((item) => {
               const categoryName = item.dataKey.replace("-negative", "");
@@ -141,7 +142,7 @@ const CustomTooltip = (props: TooltipProps) => {
                     </span>
                   </div>
                   <span className="text-destructive ml-2 font-medium">
-                    R$ {Math.abs(item.value).toFixed(2)}
+                    {formatBRL(Math.abs(item.value))}
                   </span>
                 </div>
               );
@@ -166,7 +167,7 @@ export function ExpenseOverview({ className }: { className?: string }) {
       // Parse month (format: "2025-07") to display format
       const [year, month] = summary.month.split("-");
       const date = new Date(parseInt(year), parseInt(month) - 1, 1);
-      const name = date.toLocaleString("default", { month: "short", year: "numeric" });
+      const name = date.toLocaleString("pt-BR", { month: "short", year: "numeric" });
 
       // Separate positive and negative categories
       const positiveCategories: Record<string, number> = {};
@@ -298,7 +299,7 @@ export function ExpenseOverview({ className }: { className?: string }) {
                 axisLine={false}
                 width={72}
                 tickMargin={8}
-                tickFormatter={(value) => `R$ ${Math.abs(value).toFixed(2)}`}
+                tickFormatter={(value) => formatBRL(Math.abs(value))}
               />
               <ChartTooltip content={<CustomTooltip />} />
               {/* Positive category bars */}

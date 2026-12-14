@@ -11,6 +11,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTransactionsForChart } from "@/hooks/use-transactions";
 import { Button } from "@/components/ui/button";
+import { formatCurrency } from "@/lib/utils";
 
 const chartConfig = {
   income: {
@@ -79,10 +80,7 @@ export function IncomeExpenseReport() {
   const isEmpty = !monthlyData.length;
 
   const currency = transactions?.[0]?.account?.currency || "BRL";
-  const currencyFormatter = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: currency,
-  });
+  const formatMoney = (value: number) => formatCurrency(value, currency);
 
   return (
     <div className="grow">
@@ -112,12 +110,12 @@ export function IncomeExpenseReport() {
             <YAxis
               tickLine={false}
               axisLine={false}
-              tickFormatter={(value) =>
-                currencyFormatter.format(value).replace(/\s/g, "")
-              }
-              width={80}
+              tickFormatter={(value) => formatMoney(value)}
+              width={96}
             />
-            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartTooltip
+              content={<ChartTooltipContent valueFormatter={formatMoney} />}
+            />
             <ChartLegend content={<ChartLegendContent />} />
             <Bar
               dataKey="income"

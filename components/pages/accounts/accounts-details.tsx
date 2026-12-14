@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Heading } from "@/components/heading";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { useAccount, useDeleteAccount } from "@/hooks/use-accounts";
 import { useToast } from "@/hooks/use-toast";
 import { TransactionList } from "@/components/layout/transactions/transaction-list";
@@ -29,10 +29,7 @@ export function AccountDetails({ id }: { id: string }) {
   };
 
   const currency = account?.currency ?? "BRL";
-  const formatted = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: currency,
-  }).format(account?.current_amount || 0);
+  const formatted = formatCurrency(account?.current_amount || 0, currency);
 
   if (isLoading) {
     return (
@@ -110,10 +107,7 @@ export function AccountDetails({ id }: { id: string }) {
                     Limite Total
                   </div>
                   <div className="text-xl font-semibold">
-                    {new Intl.NumberFormat("pt-BR", {
-                      style: "currency",
-                      currency: currency,
-                    }).format(account.credit_limit || 0)}
+                    {formatCurrency(account.credit_limit || 0, currency)}
                   </div>
                 </div>
                 <div className="space-y-1">
@@ -121,12 +115,10 @@ export function AccountDetails({ id }: { id: string }) {
                     Limite Disponível
                   </div>
                   <div className="text-xl font-semibold text-emerald-600">
-                    {new Intl.NumberFormat("pt-BR", {
-                      style: "currency",
-                      currency: currency,
-                    }).format(
+                    {formatCurrency(
                       (account.credit_limit || 0) +
                         (account.current_amount || 0),
+                      currency,
                     )}
                   </div>
                 </div>

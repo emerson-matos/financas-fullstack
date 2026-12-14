@@ -11,6 +11,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useReport } from "@/hooks/use-report";
 import type { NetWorthDataPoint, NetWorthReportDTO } from "@/lib/types";
+import { formatBRL } from "@/lib/utils";
 const chartConfig = {
   value: {
     label: "Patrimônio",
@@ -60,16 +61,14 @@ export function NetWorthReport() {
             <YAxis
               tickLine={false}
               axisLine={false}
-              tickFormatter={(value) =>
-                new Intl.NumberFormat("pt-BR", {
-                  style: "currency",
-                  currency: "BRL",
-                  maximumFractionDigits: 0,
-                }).format(value)
-              }
+              tickFormatter={(value) => formatBRL(value)}
               width={80}
             />
-            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartTooltip
+              content={
+                <ChartTooltipContent valueFormatter={(v) => formatBRL(v)} />
+              }
+            />
             <Area
               type="monotone"
               dataKey="value"

@@ -2,7 +2,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { Account } from "@/lib/types";
 import {
   Building2,
@@ -53,15 +53,7 @@ const accountTypeConfig: Record<
   },
 };
 
-export function formatCurrency(
-  amount: number,
-  currency: string = "BRL",
-): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency,
-  }).format(amount);
-}
+export { formatCurrency };
 
 export function AccountCard({ account, onClick }: AccountCardProps) {
   const config = accountTypeConfig[account.kind] || accountTypeConfig.CHECKING;
