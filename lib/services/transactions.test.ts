@@ -54,8 +54,8 @@ describe("transactionService", () => {
       };
       mockApi.get.mockResolvedValueOnce({ data: mockData });
 
-      const startDate = new Date("2024-01-01");
-      const endDate = new Date("2024-12-31");
+      const startDate = new Date(2024, 0, 1);
+      const endDate = new Date(2024, 11, 31);
 
       const result = await transactionService.getTransactions({
         page: 1,
@@ -79,6 +79,29 @@ describe("transactionService", () => {
         },
       });
       expect(result).toEqual(mockData);
+    });
+
+    it("sends local calendar days late in the evening and at year end", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // 23:30 local on 31/12: toISOString() would already say 2027-01-01 in UTC-3.
+      vi.setSystemTime(new Date(2026, 11, 31, 23, 30));
+      try {
+        mockApi.get.mockResolvedValueOnce({ data: { content: [] } });
+
+        await transactionService.getTransactions({
+          startDate: new Date(2026, 11, 1),
+          endDate: new Date(),
+        });
+
+        expect(mockApi.get).toHaveBeenCalledWith("/transactions", {
+          params: expect.objectContaining({
+            start_date: "2026-12-01",
+            end_date: "2026-12-31",
+          }),
+        });
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

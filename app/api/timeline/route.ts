@@ -1,6 +1,7 @@
 import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { createClient } from "@/lib/supabase/server";
+import { parseDateRangeParams } from "@/lib/api/date-range";
 import { NextRequest } from "next/server";
 
 /**
@@ -16,8 +17,12 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get("page") || "0");
     const size = parseInt(searchParams.get("size") || "20");
     const accountId = searchParams.get("account_id");
-    const startDate = searchParams.get("start_date");
-    const endDate = searchParams.get("end_date");
+    // Inclusive São Paulo calendar days (see parseDateRangeParams)
+    const range = parseDateRangeParams(
+      searchParams.get("start_date"),
+      searchParams.get("end_date"),
+      "timeline",
+    );
 
     let query = supabase
       .from("unified_timeline")
@@ -29,11 +34,11 @@ export async function GET(request: NextRequest) {
     if (accountId) {
       query = query.eq("account_id", accountId);
     }
-    if (startDate) {
-      query = query.gte("event_time", startDate);
+    if (range.gte) {
+      query = query.gte("event_time", range.gte);
     }
-    if (endDate) {
-      query = query.lte("event_time", endDate);
+    if (range.lt) {
+      query = query.lt("event_time", range.lt);
     }
 
     // Pagination

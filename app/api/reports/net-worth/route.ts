@@ -1,6 +1,7 @@
 import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { createClient } from "@/lib/supabase/server";
+import { appCalendarDate } from "@/lib/app-time-zone";
 
 export async function GET() {
   try {
@@ -31,7 +32,9 @@ export async function GET() {
     });
 
     const netWorth = totalAssets - totalLiabilities;
-    const currentYear = new Date().getFullYear();
+    // São Paulo year: the server runs in UTC, which is already next year
+    // from 21:00 on Dec 31 local time.
+    const currentYear = Number(appCalendarDate(new Date()).slice(0, 4));
 
     // For now, we return a single data point representing the current state
     return createSuccessResponse({

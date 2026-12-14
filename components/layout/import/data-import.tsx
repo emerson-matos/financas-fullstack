@@ -37,6 +37,7 @@ import type {
   ParsedTransaction,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { parseDateOnly } from "@/lib/date-only";
 import { validateFile } from "@/lib/file-validation";
 
 type ImportStep = "upload" | "review";
@@ -115,7 +116,7 @@ function FileList({ files }: { files: FileInfo[] }) {
 }
 
 // Review Table Component
-function ReviewTable({
+export function ReviewTable({
   transactions,
   categories,
 }: {
@@ -136,9 +137,10 @@ function ReviewTable({
 
   const formatDate = (date: string) => {
     if (!date) return "Data Inválida";
-    const timePart = date.split("T")[0];
-    const d = new Date(timePart);
-    return d.toLocaleDateString("pt-BR");
+    // "2026-12-01T00:00:00-03:00" -> 01/12/2026. Read the calendar part as a
+    // local date: `new Date("2026-12-01")` is UTC midnight, i.e. 30/11 in
+    // São Paulo.
+    return parseDateOnly(date.split("T")[0]).toLocaleDateString("pt-BR");
   };
 
   const formatTime = (date: string) => {

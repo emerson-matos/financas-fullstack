@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { createClient } from "@/lib/supabase/server";
+import { parseDateRangeParams } from "@/lib/api/date-range";
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,8 +11,12 @@ export async function GET(request: NextRequest) {
 
     // Extract report parameters
     const reportType = searchParams.get("type") || "summary";
-    const startDate = searchParams.get("startDate");
-    const endDate = searchParams.get("endDate");
+    // Inclusive São Paulo calendar days, "yyyy-MM-dd" (see parseDateRangeParams)
+    const range = parseDateRangeParams(
+      searchParams.get("startDate"),
+      searchParams.get("endDate"),
+      "report",
+    );
 
     const supabase = await createClient();
 
@@ -21,11 +26,11 @@ export async function GET(request: NextRequest) {
         .select("amount")
         .eq("user_id", userId);
 
-      if (startDate) {
-        query = query.gte("transacted_at", startDate);
+      if (range.gte) {
+        query = query.gte("transacted_at", range.gte);
       }
-      if (endDate) {
-        query = query.lte("transacted_at", endDate);
+      if (range.lt) {
+        query = query.lt("transacted_at", range.lt);
       }
 
       const { data: transactions, error } = await query;

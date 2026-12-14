@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { endOfMonth, startOfMonth, subMonths } from "date-fns";
 import { api } from "@/lib/api";
+import { formatDateOnly } from "@/lib/date-only";
 
 interface MonthlySummary {
   month: string;
@@ -23,14 +24,18 @@ export function useMonthlySummary({
 }: UseMonthlySummaryParams = {}) {
   const end = endDate || endOfMonth(new Date());
   const start = startDate || startOfMonth(subMonths(end, months - 1));
+  // Local calendar days, not UTC: `end` is 23:59 local, which toISOString()
+  // would push into the next day (and next month) west of UTC.
+  const startDay = formatDateOnly(start);
+  const endDay = formatDateOnly(end);
 
   return useQuery({
     queryKey: [
       "reports",
       "monthly-summary",
       {
-        startDate: start.toISOString().split("T")[0],
-        endDate: end.toISOString().split("T")[0],
+        startDate: startDay,
+        endDate: endDay,
       },
     ],
     queryFn: async () => {
@@ -38,8 +43,8 @@ export function useMonthlySummary({
         "/reports/monthly-summary",
         {
           params: {
-            start_date: start.toISOString().split("T")[0],
-            end_date: end.toISOString().split("T")[0],
+            start_date: startDay,
+            end_date: endDay,
           },
         },
       );

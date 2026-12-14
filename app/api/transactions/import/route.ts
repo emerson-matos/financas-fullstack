@@ -3,6 +3,7 @@ import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { BadRequestAlertException } from "@/lib/api/errors";
 import { Ofx } from "ofx-data-extractor";
+import { ofxTransactedAt } from "@/lib/ofx-date";
 
 // Type definitions for OFX data structure
 interface OfxRawTransaction {
@@ -101,72 +102,6 @@ interface RequestBody {
   file_format?: string;
 }
 
-// Utility functions
-function parseOfxDate(dateStr: string): string {
-  if (!dateStr) {
-    throw new Error("Date string is required");
-  }
-
-  // Check if already in YYYY-MM-DD format (parsed by library)
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    return dateStr;
-  }
-
-  // Handle YYYYMMDD format
-  if (dateStr.length < 8) {
-    throw new Error(`Invalid OFX date format: ${dateStr}`);
-  }
-
-  const datePart = dateStr.substring(0, 8);
-  const year = datePart.substring(0, 4);
-  const month = datePart.substring(4, 6);
-  const day = datePart.substring(6, 8);
-
-  // Basic validation
-  const parsedDate = new Date(`${year}-${month}-${day}`);
-  if (isNaN(parsedDate.getTime())) {
-    throw new Error(`Invalid date values: ${year}-${month}-${day}`);
-  }
-
-  return `${year}-${month}-${day}`;
-}
-
-function parseOfxTime(dateStr: string): string | null {
-  if (!dateStr || dateStr.length < 14) {
-    return null;
-  }
-
-  // Handle YYYYMMDDHHMMSS format or YYYYMMDDHHMMSS.XXX [+/-TZ]
-  // Extract HHMMSS
-  const hh = dateStr.substring(8, 10);
-  const mm = dateStr.substring(10, 12);
-  const ss = dateStr.substring(12, 14);
-
-  // Extract offset if present (e.g., [-3:BRT] or [-03:EST])
-  let offset = "-03"; // Default for Brazil
-  const timezoneMatch = dateStr.match(/\[([+-]?\d+):/);
-  if (timezoneMatch) {
-    const rawOffset = timezoneMatch[1];
-    // Pad to 2 digits if it's just a single digit (e.g., -3 -> -03)
-    if (rawOffset.startsWith("-") || rawOffset.startsWith("+")) {
-      const sign = rawOffset[0];
-      const digits = rawOffset.substring(1);
-      offset = `${sign}${digits.padStart(2, "0")}`;
-    } else {
-      offset = rawOffset.padStart(3, "+0").substring(0, 3);
-    }
-  } else {
-    // Check for suffix like 20231024103000[-03:BRT] or just 20231024103000-0300
-    const suffixMatch = dateStr.substring(14).match(/^([+-]\d+)/);
-    if (suffixMatch) {
-      const fullOffset = suffixMatch[0];
-      offset = fullOffset.substring(0, 3); // Take just the hour part for simpler TIMETZ storage
-    }
-  }
-
-  return `${hh}:${mm}:${ss}${offset}`;
-}
-
 function transformTransaction(
   t: OfxRawTransaction,
   accountId: string,
@@ -188,13 +123,8 @@ function transformTransaction(
     kind = "TRANSFER";
   }
 
-  const date = parseOfxDate(t.DTPOSTED);
-  const time = parseOfxTime(t.DTPOSTED);
-
-  // Combine date and time into a single ISO string or similar
-  // parseOfxDate returns YYYY-MM-DD
-  // parseOfxTime returns HH:MM:SS-OO
-  const transacted_at = time ? `${date}T${time}` : `${date}T00:00:00-03`;
+  // Start of the posting day in São Paulo (see ofxTransactedAt)
+  const transacted_at = ofxTransactedAt(t.DTPOSTED);
 
   // Ensure amount sign matches kind
   let finalAmount = amount;
