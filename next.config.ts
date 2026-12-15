@@ -13,6 +13,13 @@ function supabaseConnectSources(): string {
   return `${url.origin} ${ws}//${url.host}`;
 }
 
+// The local Supabase stack (supabase start) on localhost:54321. Only allowed
+// outside production so the deployed CSP doesn't whitelist localhost.
+function localSupabaseConnectSources(): string {
+  if (process.env.NODE_ENV === "production") return "";
+  return "http://localhost:54321 ws://localhost:54321 wss://localhost:54321";
+}
+
 const nextConfig: NextConfig = {
   // Enable React strict mode for better development experience
   reactStrictMode: true,
@@ -49,21 +56,23 @@ const nextConfig: NextConfig = {
 
     connect-src 'self'
       ${supabaseConnectSources()}
-      http://localhost:54321
-      ws://localhost:54321 
-      wss://localhost:54321
-      https://www.googletagmanager.com 
+      ${localSupabaseConnectSources()}
+      https://www.googletagmanager.com
       https://*.googletagmanager.com 
       https://www.google-analytics.com 
       https://*.google-analytics.com 
       https://analytics.google.com 
-      https://*.analytics.google.com 
-      https://*.googleusercontent.com 
+      https://*.analytics.google.com
+      https://stats.g.doubleclick.net
+      https://*.googleusercontent.com
       https://financas.tophatcompany.com.br;
 
-    img-src 'self' data: 
-      https://*.googleusercontent.com 
-      https://*.supabase.co;
+    img-src 'self' data:
+      https://*.googleusercontent.com
+      https://*.supabase.co
+      https://www.google.com
+      https://www.google.com.br
+      https://www.googletagmanager.com;
   `.replace(/\n/g, ""),
         },
       ],
