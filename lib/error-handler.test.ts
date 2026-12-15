@@ -87,6 +87,49 @@ describe("Error Handler", () => {
     expect(result.userActionable).toBe(false);
   });
 
+  it.each([
+    [
+      { code: "ECONNABORTED", message: "timeout" },
+      "A solicitação demorou demais. Verifique sua conexão e tente novamente.",
+    ],
+    [
+      { code: "ERR_NETWORK", message: "Network Error" },
+      "Não foi possível conectar. Verifique sua internet e tente novamente.",
+    ],
+    [{ response: { status: 401 } }, "Sua sessão expirou. Entre novamente."],
+    [
+      { response: { status: 403 } },
+      "Você não tem permissão para realizar esta ação.",
+    ],
+    [{ response: { status: 404 } }, "O recurso solicitado não foi encontrado."],
+    [
+      { response: { status: 422 } },
+      "Verifique os dados informados e tente novamente.",
+    ],
+    [
+      { response: { status: 429 } },
+      "Muitas tentativas em pouco tempo. Aguarde alguns instantes e tente novamente.",
+    ],
+    [
+      { response: { status: 503 } },
+      "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
+    ],
+    [
+      { response: { status: 500 } },
+      "Erro no servidor. Tente novamente mais tarde.",
+    ],
+    [
+      new Error("Some random error"),
+      "Ocorreu um erro inesperado. Tente novamente em alguns instantes.",
+    ],
+    [
+      "not an object",
+      "Ocorreu um erro inesperado. Tente novamente em alguns instantes.",
+    ],
+  ])("shows a Portuguese message for %j", (error, message) => {
+    expect(classifyError(error).message).toBe(message);
+  });
+
   it("should include context in error classification", () => {
     const error = new Error("Test error");
     const context = {
