@@ -114,6 +114,7 @@ const mutation = useMutation({
 - Keep tests in same folder with `.test.ts` suffix.
 - Use `renderHook` or `render` with `queryClientProvider` for React‑Query.
 - Test files *may* use relative imports.
+- **Exception: end-to-end tests** (Playwright, `*.spec.ts`) live in `e2e/`, not next to the source, and run against a deployed app with `pnpm test:e2e`. Vitest ignores `e2e/**`. They use one dedicated test account on the production Supabase project, so every record they create carries the run prefix (`uniqueName()`) and is deleted by the test and the cleanup teardown. See `e2e/README.md`.
 
 ## 5. Database / Supabase
 - Client‑side: `@/lib/supabase/client`.
