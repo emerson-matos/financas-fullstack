@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -15,7 +16,7 @@ import {
 
 export interface AccountCardProps {
   account: Account;
-  onClick?: () => void;
+  href?: string;
 }
 
 const accountTypeConfig: Record<
@@ -55,20 +56,20 @@ const accountTypeConfig: Record<
 
 export { formatCurrency };
 
-export function AccountCard({ account, onClick }: AccountCardProps) {
+export function AccountCard({ account, href }: AccountCardProps) {
   const config = accountTypeConfig[account.kind] || accountTypeConfig.CHECKING;
   const Icon = config.icon;
   const balance = account.current_amount || 0;
   const isNegative = balance < 0;
   const isCreditCard = account.kind === "CREDIT_CARD";
 
-  return (
+  const card = (
     <Card
       className={cn(
-        "cursor-pointer transition-all duration-200 hover:shadow-md hover:scale-[1.02]",
+        "transition-all duration-200 hover:shadow-md hover:scale-[1.02]",
         "group relative overflow-hidden",
+        href && "cursor-pointer",
       )}
-      onClick={onClick}
       data-testid={`account-card-${account.id}`}
     >
       {/* Subtle gradient background */}
@@ -145,5 +146,17 @@ export function AccountCard({ account, onClick }: AccountCardProps) {
         )}
       </CardContent>
     </Card>
+  );
+
+  if (!href) return card;
+
+  return (
+    <Link
+      href={href}
+      aria-label={account.identification}
+      className="grid rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      {card}
+    </Link>
   );
 }

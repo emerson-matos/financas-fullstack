@@ -14,7 +14,7 @@ vi.mock("@/components/layout/timeline/timeline-list", () => ({
 interface MockTimelineProps {
   accountId?: string;
   limit?: number;
-  onItemClick?: (id: string, entry: TimelineEntry) => void;
+  getItemHref?: (entry: TimelineEntry) => string | undefined;
 }
 
 let lastProps: MockTimelineProps | undefined;
@@ -35,5 +35,18 @@ describe("TransactionList", () => {
     expect(screen.getByTestId("mock-timeline-list")).toBeTruthy();
     expect(lastProps).toBeDefined();
     expect(lastProps?.accountId).toBe("123");
+  });
+  it("links transactions to their page and leaves activities unlinked", () => {
+    const tx = { id: "tx-1", entry_type: "TRANSACTION" } as TimelineEntry;
+    const activity = { id: "a-1", entry_type: "ACTIVITY" } as TimelineEntry;
+
+    render(<TransactionList />);
+    expect(lastProps?.getItemHref?.(tx)).toBe("/dashboard/transactions/tx-1");
+    expect(lastProps?.getItemHref?.(activity)).toBeUndefined();
+
+    render(<TransactionList accountId="123" />);
+    expect(lastProps?.getItemHref?.(tx)).toBe(
+      "/dashboard/accounts/123/transactions/tx-1",
+    );
   });
 });

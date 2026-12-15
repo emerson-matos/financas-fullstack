@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import type { Account } from "@/lib/types";
 import { AccountCard } from "@/components/layout/accounts/account-card";
 import { AccountsSummary } from "@/components/layout/accounts/accounts-summary";
@@ -73,7 +72,6 @@ function AccountsGridSkeleton() {
 }
 
 export function AccountsGrid() {
-  const router = useRouter();
   const { data: accounts, isLoading } = useAccounts();
 
   if (isLoading) {
@@ -94,10 +92,6 @@ export function AccountsGrid() {
   const activeTypes = typeOrder.filter(
     (type) => groupedAccounts[type]?.length > 0,
   );
-
-  const handleAccountClick = (accountId: string) => {
-    router.push(`/dashboard/accounts/${accountId}`);
-  };
 
   return (
     <div className="space-y-6">
@@ -129,7 +123,7 @@ export function AccountsGrid() {
                 <AccountCard
                   key={account.id}
                   account={account}
-                  onClick={() => handleAccountClick(account.id)}
+                  href={`/dashboard/accounts/${account.id}`}
                 />
               ))}
             </div>

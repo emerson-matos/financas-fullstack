@@ -1,5 +1,6 @@
-import { render, screen, fireEvent } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, it, expect } from "vitest";
 import { AccountCard, formatCurrency } from "./account-card";
 import type { Account } from "@/lib/types";
 
@@ -75,16 +76,30 @@ describe("AccountCard", () => {
       expect(balance).toHaveClass("text-emerald-600");
     });
 
-    it("calls onClick when clicked", () => {
-      const handleClick = vi.fn();
+    it("is a link to the account named after it", () => {
       render(
-        <AccountCard account={mockCheckingAccount} onClick={handleClick} />,
+        <AccountCard account={mockCheckingAccount} href="/dashboard/accounts/1" />,
       );
 
-      const card = screen.getByTestId("account-card-1");
-      fireEvent.click(card);
+      const link = screen.getByRole("link", { name: "Nubank Conta" });
+      expect(link).toHaveAttribute("href", "/dashboard/accounts/1");
+      expect(link).toContainElement(screen.getByTestId("account-card-1"));
+    });
 
-      expect(handleClick).toHaveBeenCalledTimes(1);
+    it("is reachable with Tab", async () => {
+      const user = userEvent.setup();
+      render(
+        <AccountCard account={mockCheckingAccount} href="/dashboard/accounts/1" />,
+      );
+
+      await user.tab();
+
+      expect(screen.getByRole("link", { name: "Nubank Conta" })).toHaveFocus();
+    });
+
+    it("is not a link without href", () => {
+      render(<AccountCard account={mockCheckingAccount} />);
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
     });
   });
 

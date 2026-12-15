@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -16,10 +17,10 @@ import type { TimelineEntry } from "@/lib/types";
 
 interface TimelineItemProps {
   item: TimelineEntry;
-  onItemClick?: (id: string) => void;
+  href?: string;
 }
 
-export function TimelineItem({ item, onItemClick }: TimelineItemProps) {
+export function TimelineItem({ item, href }: TimelineItemProps) {
   const data = item.data as {
     name?: string;
     message?: string;
@@ -79,14 +80,21 @@ export function TimelineItem({ item, onItemClick }: TimelineItemProps) {
 
   const badgeConfig = getBadgeConfig();
 
-  return (
+  const title =
+    item.entry_type === "TRANSACTION"
+      ? data.name || "Transação"
+      : item.highlight_type === "WELCOME"
+        ? "Sua Jornada Começa"
+        : item.highlight_type === "BILL_PAYMENT"
+          ? "Pagamento de Fatura"
+          : `Novo Registro: ${data.name || "Conta"}`;
+
+  const card = (
     <Card
-      key={item.id}
       className={cn(
         "group overflow-hidden transition-all hover:shadow-md hover:border-primary/20",
-        onItemClick && "cursor-pointer",
+        href && "cursor-pointer",
       )}
-      onClick={() => onItemClick?.(item.id)}
     >
       <CardContent className="p-4 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -102,15 +110,7 @@ export function TimelineItem({ item, onItemClick }: TimelineItemProps) {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <p className="font-semibold leading-none">
-                  {item.entry_type === "TRANSACTION"
-                    ? data.name || "Transação"
-                    : item.highlight_type === "WELCOME"
-                      ? "Sua Jornada Começa"
-                      : item.highlight_type === "BILL_PAYMENT"
-                        ? "Pagamento de Fatura"
-                        : `Novo Registro: ${data.name || "Conta"}`}
-                </p>
+                <p className="font-semibold leading-none">{title}</p>
                 <Badge
                   variant="outline"
                   className={cn(
@@ -150,5 +150,17 @@ export function TimelineItem({ item, onItemClick }: TimelineItemProps) {
         </div>
       </CardContent>
     </Card>
+  );
+
+  if (!href) return card;
+
+  return (
+    <Link
+      href={href}
+      aria-label={title}
+      className="block rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      {card}
+    </Link>
   );
 }
