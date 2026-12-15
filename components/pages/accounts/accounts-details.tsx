@@ -167,7 +167,12 @@ export function AccountDetails({ id }: { id: string }) {
           </TabsList>
           <Button
             onClick={() =>
-              router.push(`/dashboard/transactions/new?accountId=${id}`)
+              router.push(
+                `/dashboard/transactions/new?${new URLSearchParams({
+                  accountId: id,
+                  returnTo: `/dashboard/accounts/${id}`,
+                })}`,
+              )
             }
           >
             <PlusIcon className="mr-2 h-4 w-4" />

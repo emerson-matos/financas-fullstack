@@ -8,11 +8,13 @@ import { BackButton } from "@/components/back-button";
 interface TransactionNewProps {
   transactionId?: string;
   accountId?: string;
+  returnTo?: string;
 }
 
 export function TransactionNew({
   transactionId,
   accountId,
+  returnTo,
 }: TransactionNewProps) {
   return (
     <div className="mx-auto space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -24,7 +26,11 @@ export function TransactionNew({
         <BackButton />
       </div>
       <Separator />
-      <TransactionForm accountId={accountId} transactionId={transactionId} />
+      <TransactionForm
+        accountId={accountId}
+        transactionId={transactionId}
+        returnTo={returnTo}
+      />
     </div>
   );
 }

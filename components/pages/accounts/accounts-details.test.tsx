@@ -68,6 +68,17 @@ describe("AccountDetails", () => {
     expect(screen.getByText("R$ 1.359,88")).toBeInTheDocument();
   });
 
+  it("opens the new transaction form for this account, returning here", () => {
+    render(<AccountDetails id="acc-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: /nova transação/i }));
+
+    const url = new URL(router.push.mock.lastCall![0], "http://localhost");
+    expect(url.pathname).toBe("/dashboard/transactions/new");
+    expect(url.searchParams.get("accountId")).toBe("acc-1");
+    expect(url.searchParams.get("returnTo")).toBe("/dashboard/accounts/acc-1");
+  });
+
   it("does not delete until the user confirms", async () => {
     render(<AccountDetails id="acc-1" />);
 

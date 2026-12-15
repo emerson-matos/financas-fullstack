@@ -133,6 +133,76 @@ describe("TransactionForm", () => {
     );
   });
 
+  describe("when opened from an account", () => {
+    beforeEach(() => {
+      (useTransaction as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+      });
+    });
+
+    const accountCombobox = () =>
+      screen.getByRole("combobox", { name: /conta/i });
+
+    const fillRequiredFields = () => {
+      fireEvent.change(screen.getByLabelText(/^valor/i), {
+        target: { value: "12.34" },
+      });
+      fireEvent.change(screen.getByLabelText(/^descrição/i), {
+        target: { value: "Café" },
+      });
+    };
+
+    it("preselects that account", async () => {
+      renderForm({ accountId: "2" });
+
+      await waitFor(() =>
+        expect(accountCombobox()).toHaveTextContent("Account 2"),
+      );
+    });
+
+    it("ignores an account id that isn't one of the user's accounts", async () => {
+      renderForm({ accountId: "not-mine" });
+
+      await waitFor(() =>
+        expect(accountCombobox()).toHaveTextContent("Selecione uma conta"),
+      );
+      expect(accountCombobox()).toBeEnabled();
+    });
+
+    it("returns to the returnTo page after creating", async () => {
+      mockMutate.mockImplementation((_data, options) => options.onSuccess());
+      renderForm({ accountId: "2", returnTo: "/dashboard/accounts/2?tab=x" });
+      fillRequiredFields();
+
+      submit(/criar transação/i);
+
+      await waitFor(() =>
+        expect(mockMutate).toHaveBeenCalledWith(
+          expect.objectContaining({ accountId: "2" }),
+          expect.anything(),
+        ),
+      );
+      expect(router.push).toHaveBeenCalledWith("/dashboard/accounts/2?tab=x");
+    });
+
+    it.each([
+      "https://evil.example/dashboard",
+      "//evil.example/dashboard",
+      "/login",
+    ])("never follows the unsafe returnTo %s", async (returnTo) => {
+      mockMutate.mockImplementation((_data, options) => options.onSuccess());
+      renderForm({ accountId: "2", returnTo });
+      fillRequiredFields();
+
+      submit(/criar transação/i);
+
+      await waitFor(() =>
+        expect(router.push).toHaveBeenCalledWith("/dashboard/accounts/2"),
+      );
+    });
+  });
+
   it("shows a Portuguese error toast when creating fails", async () => {
     mockMutate.mockImplementation((_data, options) =>
       options.onError(new Error("HTTP Error: 500")),
@@ -189,7 +259,9 @@ describe("TransactionForm", () => {
     (useTransaction as ReturnType<typeof vi.fn>).mockReturnValue({
       data: {
         ...mockTransaction,
-        splits: [{ id: "s1", transaction_id: "1", category_id: "1", amount: 50 }],
+        splits: [
+          { id: "s1", transaction_id: "1", category_id: "1", amount: 50 },
+        ],
       },
       isLoading: false,
     });

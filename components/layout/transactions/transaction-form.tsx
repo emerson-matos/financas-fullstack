@@ -58,6 +58,7 @@ import {
   defaultTransactionFormValues,
   transactionFormSchema,
 } from "@/lib/schemas/transaction-form";
+import { getSafeReturnTo } from "@/lib/safe-return-to";
 import type {
   Account,
   Category,
@@ -70,7 +71,10 @@ type TransactionFormValues = z.infer<typeof transactionFormSchema>;
 
 interface TransactionFormProps {
   transactionId?: string;
+  /** Account to preselect; ignored unless it is one of the user's accounts. */
   accountId?: string;
+  /** Where to go after creating; only same-origin /dashboard paths are used. */
+  returnTo?: string;
   redirect?: boolean;
 }
 
@@ -111,7 +115,8 @@ function RequiredBadge() {
 
 export function TransactionForm({
   transactionId,
-  accountId,
+  accountId: requestedAccountId,
+  returnTo,
   redirect,
 }: TransactionFormProps) {
   const router = useRouter();
@@ -119,6 +124,12 @@ export function TransactionForm({
   const { toast } = useToast();
 
   const { data: accounts, isLoading: accountsLoading } = useAccounts();
+  // The id comes from the URL: only lock the form to it once we know it's real.
+  const accountId = accounts?.some(
+    (account: Account) => account.id === requestedAccountId,
+  )
+    ? requestedAccountId
+    : undefined;
   const { data: categories, isLoading: categoriesLoading } = useCategories();
   const { data: transactionData, isLoading: transactionLoading } =
     useTransaction(transactionId || "");
@@ -266,9 +277,10 @@ export function TransactionForm({
               router.back();
             } else {
               router.push(
-                accountId
-                  ? `/dashboard/accounts/${accountId}`
-                  : "/dashboard/transactions",
+                getSafeReturnTo(returnTo) ??
+                  (accountId
+                    ? `/dashboard/accounts/${accountId}`
+                    : "/dashboard/transactions"),
               );
             }
           },

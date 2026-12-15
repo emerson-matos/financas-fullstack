@@ -61,14 +61,14 @@ test("account and transaction lifecycle through the UI", async ({ page }) => {
     await expect(page.getByText(brl(0)).first()).toBeVisible();
   });
 
-  await test.step("create a transaction in it: toast, then navigation", async () => {
+  await test.step("create a transaction in it: back to the account", async () => {
     await page.getByRole("button", { name: "Nova Transação" }).click();
     await page.waitForURL(/\/dashboard\/transactions\/new/);
 
-    // The form doesn't preselect the account it was opened from (see report):
-    // pick it explicitly.
-    await page.getByRole("combobox", { name: /^Conta/ }).click();
-    await page.getByRole("option", { name: accountName }).click();
+    // Opened from the account, so the form already has it selected.
+    await expect(page.getByRole("combobox", { name: /^Conta/ })).toContainText(
+      accountName,
+    );
     await page.getByLabel(/^Valor/).fill("12.34");
     await page.getByLabel("Nome da Transação").fill(transactionName);
     await page.getByLabel(/^Descrição/).fill(transactionName);
@@ -80,10 +80,19 @@ test("account and transaction lifecycle through the UI", async ({ page }) => {
     transactionId = (await response.json()).data.id;
 
     await expect(toastWith(page, "Transação criada!")).toBeVisible();
-    await page.waitForURL(/\/dashboard\/transactions$/);
+    await page.waitForURL(`**/dashboard/accounts/${accountId}`);
+    // The account's list and balance refresh without a reload.
+    await expect(
+      page.getByText(transactionName, { exact: true }).first(),
+    ).toBeVisible();
+    await expect(page.getByText("Saldo Atual").locator("..")).toContainText(
+      brl(12.34),
+    );
   });
 
   await test.step("open it from the list", async () => {
+    await clickSidebar(page, "Transações");
+    await page.waitForURL(/\/dashboard\/transactions$/);
     await page.getByText(transactionName, { exact: true }).first().click();
     await page.waitForURL(`**/dashboard/transactions/${transactionId}`);
     await expect(page.getByText(brl(12.34))).toBeVisible();
