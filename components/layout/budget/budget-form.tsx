@@ -86,6 +86,8 @@ const createDefaultValues = (): BudgetFormValues => ({
 /* Component                                                                   */
 /* -------------------------------------------------------------------------- */
 
+const NO_CATEGORIES: NonNullable<ReturnType<typeof useCategories>["data"]> = [];
+
 export function BudgetForm({
   open,
   onOpenChange,
@@ -95,7 +97,10 @@ export function BudgetForm({
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
-  const { data: categories = [] } = useCategories();
+  // No `= []` default: that would be a new array on every render while
+  // categories load, re-running the reset effect below in a loop.
+  const { data: categoriesData } = useCategories();
+  const categories = categoriesData ?? NO_CATEGORIES;
   const { data: budget, isLoading: isLoadingBudget } = useBudget(
     budgetId ?? "",
   );
@@ -120,11 +125,13 @@ export function BudgetForm({
   /* Effects                                                                  */
   /* ------------------------------------------------------------------------ */
 
-  // Reset when dialog opens (create mode)
+  // Create mode: start from fresh defaults each time the dialog opens.
   useEffect(() => {
-    if (open && !budgetId) {
-      reset(createDefaultValues());
-    }
+    if (open && !budgetId) reset(createDefaultValues());
+  }, [open, budgetId, reset]);
+
+  // Edit mode: load the budget, mapping its categories once they arrive.
+  useEffect(() => {
     if (!open || !budgetId || !budget || isLoadingBudget) return;
 
     reset({
