@@ -16,6 +16,7 @@ pnpm lint                          # Run ESLint on entire codebase
 # Testing (Vitest + React Testing Library)
 pnpm test                          # Run all tests once
 pnpm test:watch                    # Run tests in watch mode
+pnpm test:e2e                      # Playwright e2e suite against a deployment (see e2e/README.md)
 pnpm test filename.test.ts         # Run single test file
 vitest run filename.test.ts        # Alternative: run single test file
 
