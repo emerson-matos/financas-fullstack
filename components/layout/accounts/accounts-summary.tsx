@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { Account } from "@/lib/types";
 import {
   Building2,
@@ -26,13 +26,6 @@ const typeConfig: Record<
   CREDIT_CARD: { icon: CreditCard, label: "Cartões" },
   CASH: { icon: Wallet, label: "Carteira" },
 };
-
-function formatCurrency(amount: number, currency: string = "BRL"): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency,
-  }).format(amount);
-}
 
 export function AccountsSummary({ accounts }: AccountsSummaryProps) {
   // Calculate totals by type

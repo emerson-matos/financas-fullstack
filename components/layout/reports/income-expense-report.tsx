@@ -1,5 +1,12 @@
-import { LucideBarChart2, TrendingUp, TrendingDown } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { LucideBarChart2 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  type LegendPayload,
+  XAxis,
+  YAxis,
+} from "recharts";
 import {
   type ChartConfig,
   ChartContainer,
@@ -11,19 +18,30 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTransactionsForChart } from "@/hooks/use-transactions";
 import { Button } from "@/components/ui/button";
+import { formatCurrency } from "@/lib/utils";
 
-const chartConfig = {
+// No `icon` on purpose: ChartLegendContent/ChartTooltipContent render a
+// config icon *instead of* the color swatch, which left the legend without
+// any way to tell which bar is which. Income is green and expense red, in
+// both themes, so the colors carry their meaning.
+export const incomeExpenseChartConfig = {
   income: {
     label: "Receitas",
-    color: "var(--chart-1)",
-    icon: TrendingUp,
+    color: "oklch(0.627 0.194 149.214)",
   },
   expense: {
     label: "Despesas",
-    color: "var(--chart-2)",
-    icon: TrendingDown,
+    color: "oklch(0.577 0.245 27.325)",
   },
 } satisfies ChartConfig;
+
+const chartConfig = incomeExpenseChartConfig;
+
+// Recharts sorts legend items alphabetically by default ("expense" before
+// "income"); keep them in the same order as the bars.
+const SERIES_ORDER = Object.keys(incomeExpenseChartConfig);
+export const sortIncomeExpenseLegend = (item: LegendPayload) =>
+  SERIES_ORDER.indexOf(String(item.dataKey));
 
 export function IncomeExpenseReport() {
   const {
@@ -50,7 +68,7 @@ export function IncomeExpenseReport() {
     transactions?.reduce(
       (acc, transaction) => {
         const month = new Date(transaction.transacted_at).toLocaleString(
-          "default",
+          "pt-BR",
           {
             month: "short",
           },
@@ -79,10 +97,7 @@ export function IncomeExpenseReport() {
   const isEmpty = !monthlyData.length;
 
   const currency = transactions?.[0]?.account?.currency || "BRL";
-  const currencyFormatter = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: currency,
-  });
+  const formatMoney = (value: number) => formatCurrency(value, currency);
 
   return (
     <div className="grow">
@@ -112,13 +127,16 @@ export function IncomeExpenseReport() {
             <YAxis
               tickLine={false}
               axisLine={false}
-              tickFormatter={(value) =>
-                currencyFormatter.format(value).replace(/\s/g, "")
-              }
-              width={80}
+              tickFormatter={(value) => formatMoney(value)}
+              width={96}
             />
-            <ChartTooltip content={<ChartTooltipContent />} />
-            <ChartLegend content={<ChartLegendContent />} />
+            <ChartTooltip
+              content={<ChartTooltipContent valueFormatter={formatMoney} />}
+            />
+            <ChartLegend
+              content={<ChartLegendContent />}
+              itemSorter={sortIncomeExpenseLegend}
+            />
             <Bar
               dataKey="income"
               fill="var(--color-income)"

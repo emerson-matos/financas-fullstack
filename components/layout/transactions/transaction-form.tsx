@@ -139,7 +139,7 @@ export function TransactionForm({
         transactionData?.account_id ||
         accountId ||
         "",
-      splits: transactionData?.splits || [],
+      splits: [],
       groupId: transactionData?.group_id || "",
     },
   });
@@ -202,7 +202,9 @@ export function TransactionForm({
           | "UNKNOWN",
         currency: transactionData.account?.currency || "BRL",
         destination_account_id: "",
-        splits: transactionData.splits || [],
+        // Stored splits are category splits (no userId) and have no input here;
+        // loading them made the member-split schema fail with no visible error.
+        splits: [],
       });
     } else if (accountId) {
       form.setValue("account_id", accountId);
@@ -227,28 +229,26 @@ export function TransactionForm({
     };
 
     startTransition(() => {
-      // ... existing logic continues
       if (transactionId) {
         updateTransaction(
           { id: transactionId, data: requestData },
           {
             onSuccess: () => {
-              if (redirect) {
-                router.back();
-              }
               toast({
                 title: "Transação atualizada!",
                 description: "As alterações foram salvas com sucesso.",
               });
+              if (redirect) {
+                router.back();
+              } else {
+                router.push(`/dashboard/transactions/${transactionId}`);
+              }
             },
-            onError: (error: unknown) => {
-              const errorMessage =
-                error instanceof Error
-                  ? error.message
-                  : "Tente novamente em alguns instantes.";
+            onError: () => {
               toast({
-                title: "Erro ao atualizar",
-                description: errorMessage,
+                title: "Erro ao atualizar a transação",
+                description:
+                  "Não foi possível salvar as alterações. Tente novamente em alguns instantes.",
                 variant: "destructive",
               });
             },
@@ -257,28 +257,41 @@ export function TransactionForm({
       } else {
         createTransaction(requestData, {
           onSuccess: () => {
-            if (redirect) {
-              router.back();
-            }
             toast({
               title: "Transação criada!",
-              description: "A transação foi adicionada ao seu orçamento.",
+              description: "A transação foi adicionada com sucesso.",
             });
-            form.reset();
+            // Leave the form so a second click can't create a duplicate.
+            if (redirect) {
+              router.back();
+            } else {
+              router.push(
+                accountId
+                  ? `/dashboard/accounts/${accountId}`
+                  : "/dashboard/transactions",
+              );
+            }
           },
-          onError: (error: unknown) => {
-            const errorMessage =
-              error instanceof Error
-                ? error.message
-                : "Tente novamente em alguns instantes.";
+          onError: () => {
             toast({
-              title: "Erro ao criar transação",
-              description: errorMessage,
+              title: "Erro ao criar a transação",
+              description:
+                "Não foi possível criar a transação. Tente novamente em alguns instantes.",
               variant: "destructive",
             });
           },
         });
       }
+    });
+  }
+
+  // Validation errors on fields without a visible input (e.g. splits) would
+  // otherwise make the submit button look like it does nothing.
+  function onInvalid() {
+    toast({
+      title: "Verifique os campos do formulário",
+      description: "Alguns campos estão inválidos ou não foram preenchidos.",
+      variant: "destructive",
     });
   }
 
@@ -316,7 +329,10 @@ export function TransactionForm({
         </CardHeader>
 
         <CardContent className="space-y-6">
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <form
+            onSubmit={form.handleSubmit(onSubmit, onInvalid)}
+            className="space-y-8"
+          >
             {/* Essential Information */}
             <div className="space-y-4">
               <div className="grid gap-4 py-4">

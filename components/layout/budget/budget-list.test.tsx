@@ -39,9 +39,33 @@ describe("BudgetList", () => {
     render(<BudgetList />);
 
     // new Date("2026-12-01") is UTC midnight, i.e. 30/11 in UTC-3.
-    const start = new Date(2026, 11, 1).toLocaleDateString();
-    const end = new Date(2026, 11, 31).toLocaleDateString();
+    expect(screen.getByText("01/12/2026 — 31/12/2026")).toBeInTheDocument();
+  });
 
-    expect(screen.getByText(`${start} — ${end}`)).toBeInTheDocument();
+  it("shows budget item amounts in reais, not dollars", () => {
+    mockUseBudgets.mockReturnValue({
+      data: [
+        {
+          ...budget,
+          budget_items: [
+            {
+              id: "item-1",
+              amount: 1200,
+              spent: -359.88,
+              category: { id: "cat-1", name: "Mercado" },
+            },
+          ],
+        },
+      ],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    render(<BudgetList />);
+
+    // Testing Library's default normalizer collapses the no-break space.
+    expect(screen.getByText("R$ 359,88 / R$ 1.200,00")).toBeInTheDocument();
+    expect(screen.queryByText(/^\$/)).not.toBeInTheDocument();
   });
 });

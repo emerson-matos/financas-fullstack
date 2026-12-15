@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { authCookieOptions } from "@/lib/supabase/cookie-options";
 
 export function createClient() {
   return createBrowserClient(
@@ -8,6 +9,7 @@ export function createClient() {
       db: {
         schema: "thc",
       },
+      cookieOptions: authCookieOptions(),
     },
   );
 }

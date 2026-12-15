@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { format } from "date-fns";
+import { addMonths, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { describe, expect, it, vi } from "vitest";
 
@@ -85,6 +85,66 @@ describe("BudgetForm", () => {
     ).toBeDisabled();
     expect(
       screen.getByText(/precisa ter pelo menos uma categoria/i),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the end-date picker on the end month and closes it after picking", async () => {
+    render(<BudgetForm open onOpenChange={vi.fn()} />);
+
+    // Create mode: the end date defaults to one month after the start date.
+    const endDate = addMonths(new Date(), 1);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: format(endDate, "PPP", { locale: ptBR }),
+      }),
+    );
+
+    const grid = await screen.findByRole("grid");
+    expect(grid).toHaveAccessibleName(
+      format(endDate, "LLLL yyyy", { locale: ptBR }),
+    );
+
+    // Pick the 15th of the shown month.
+    const picked = new Date(endDate.getFullYear(), endDate.getMonth(), 15);
+    fireEvent.click(
+      within(grid).getByRole("button", {
+        name: new RegExp(format(picked, "d 'de' MMMM 'de' yyyy", { locale: ptBR })),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("grid")).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: format(picked, "PPP", { locale: ptBR }),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("closes the end-date picker and keeps the date when the selected day is clicked again", async () => {
+    render(<BudgetForm open onOpenChange={vi.fn()} />);
+
+    const endDate = addMonths(new Date(), 1);
+    const trigger = screen.getByRole("button", {
+      name: format(endDate, "PPP", { locale: ptBR }),
+    });
+    fireEvent.click(trigger);
+
+    const grid = await screen.findByRole("grid");
+    fireEvent.click(
+      within(grid).getByRole("button", {
+        name: new RegExp(format(endDate, "d 'de' MMMM 'de' yyyy", { locale: ptBR })),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("grid")).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: format(endDate, "PPP", { locale: ptBR }),
+      }),
     ).toBeInTheDocument();
   });
 });

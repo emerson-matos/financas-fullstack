@@ -17,7 +17,7 @@ import { useBudgets } from "@/hooks/use-budgets";
 import { parseDateOnly } from "@/lib/date-only";
 import type { Budget, BudgetItem } from "@/lib/types";
 import { BudgetDelete } from "@/components/layout/budget/budget-delete";
-import { cn } from "@/lib/utils";
+import { cn, formatBRL } from "@/lib/utils";
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -84,7 +84,7 @@ export function BudgetDetails(item: BudgetItem) {
             isOverBudget ? "text-destructive" : "text-muted-foreground"
           }
         >
-          ${spent.toFixed(2)} / ${amount.toFixed(2)}
+          {formatBRL(spent)} / {formatBRL(amount)}
         </span>
       </div>
 
@@ -120,8 +120,8 @@ function BudgetCard({
         <div className="space-y-1">
           <CardTitle className="text-lg">{budget.name}</CardTitle>
           <CardDescription>
-            {parseDateOnly(budget.start_date).toLocaleDateString()} —{" "}
-            {parseDateOnly(budget.end_date).toLocaleDateString()}
+            {parseDateOnly(budget.start_date).toLocaleDateString("pt-BR")} —{" "}
+            {parseDateOnly(budget.end_date).toLocaleDateString("pt-BR")}
           </CardDescription>
         </div>
 

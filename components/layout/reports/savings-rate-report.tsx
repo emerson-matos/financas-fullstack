@@ -1,6 +1,7 @@
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTransactionsForChart } from "@/hooks/use-transactions";
+import { formatCurrency } from "@/lib/utils";
 export function SavingsRateReport() {
   const {
     data: transactions,
@@ -21,10 +22,9 @@ export function SavingsRateReport() {
   const savingsRate = income > 0 ? ((income + expenses) / income) * 100 : 0;
 
   const currency = transactions?.[0]?.account?.currency || "BRL";
-  const currencyFormatter = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: currency,
-  });
+  const currencyFormatter = {
+    format: (value: number) => formatCurrency(value, currency),
+  };
 
   return (
     <div className="space-y-4 sm:space-y-6">

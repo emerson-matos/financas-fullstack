@@ -1,4 +1,5 @@
 import type {
+  BulkImportResult,
   CreateTransactionRequest,
   ImportRequest,
   ImportResult,
@@ -117,7 +118,9 @@ export const transactionService = {
     await api.delete(`/transactions/${id}`);
   },
 
-  async importTransactions(data: Array<CreateTransactionRequest>) {
+  async importTransactions(
+    data: Array<CreateTransactionRequest>,
+  ): Promise<BulkImportResult> {
     // Convert to backend expected snake_case import payload
     const snakeCaseData = data.map((transaction) => ({
       account: { id: transaction.accountId },
@@ -129,10 +132,11 @@ export const transactionService = {
       transacted_at: transaction.transactedAt,
       category: { id: transaction.categoryId },
       currency: transaction.currency,
-      fit_id: transaction.fitId,
+      // The bulk route reads camelCase `fitId` (stored in transactions.fit_id).
+      fitId: transaction.fitId,
     }));
 
-    const response = await api.post("/transactions/bulk", {
+    const response = await api.post<BulkImportResult>("/transactions/bulk", {
       transactions: snakeCaseData,
     });
     return response.data;

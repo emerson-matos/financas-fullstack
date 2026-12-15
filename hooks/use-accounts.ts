@@ -59,7 +59,8 @@ export const useDeleteAccount = () => {
 
   return useMutation({
     mutationFn: (id: string) => accountService.deleteAccount(id),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
+      queryClient.removeQueries({ queryKey: ["accounts", id], exact: true });
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
     },
   });

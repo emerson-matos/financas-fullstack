@@ -7,6 +7,17 @@ export interface ApiResponse<T> {
   statusCode: number;
 }
 
+// API responses carry per-user data, so no browser or shared cache (CDN) may
+// store them. Same directives @supabase/ssr sends when it writes auth cookies,
+// so setting this never weakens the library's headers.
+export const NO_STORE_CACHE_CONTROL =
+  "private, no-cache, no-store, max-age=0, must-revalidate";
+
+function withNoStore<T extends NextResponse>(response: T): T {
+  response.headers.set("Cache-Control", NO_STORE_CACHE_CONTROL);
+  return response;
+}
+
 export interface PageResponse<T> {
   content: T[];
   totalElements: number;
@@ -25,12 +36,14 @@ export function createErrorResponse(
   console.error("[API Error]", error);
 
   if (error instanceof ApiError) {
-    return NextResponse.json(
-      {
-        error: error.message,
-        statusCode: error.statusCode,
-      },
-      { status: error.statusCode },
+    return withNoStore(
+      NextResponse.json(
+        {
+          error: error.message,
+          statusCode: error.statusCode,
+        },
+        { status: error.statusCode },
+      ),
     );
   }
 
@@ -39,12 +52,14 @@ export function createErrorResponse(
     console.error("[API Error Stack]", error.stack);
   }
 
-  return NextResponse.json(
-    {
-      error: "Internal server error",
-      statusCode,
-    },
-    { status: statusCode },
+  return withNoStore(
+    NextResponse.json(
+      {
+        error: "Internal server error",
+        statusCode,
+      },
+      { status: statusCode },
+    ),
   );
 }
 
@@ -52,12 +67,14 @@ export function createSuccessResponse<T>(
   data: T,
   statusCode: number = 200,
 ): NextResponse<ApiResponse<T>> {
-  return NextResponse.json(
-    {
-      data,
-      statusCode,
-    },
-    { status: statusCode },
+  return withNoStore(
+    NextResponse.json(
+      {
+        data,
+        statusCode,
+      },
+      { status: statusCode },
+    ),
   );
 }
 

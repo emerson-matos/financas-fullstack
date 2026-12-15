@@ -1,14 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format } from "date-fns";
+import { addMonths, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CalendarIcon, Plus, Trash2 } from "lucide-react";
-import { useEffect, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   Controller,
   useFieldArray,
   useForm,
+  useWatch,
   type Control,
 } from "react-hook-form";
 
@@ -163,16 +164,18 @@ export function BudgetForm({
       mutation
         .then(() => {
           toast({
-            title: budgetId ? "Budget updated" : "Budget created",
-            description: "Your changes have been saved successfully.",
+            title: budgetId ? "Orçamento atualizado" : "Orçamento criado",
+            description: "As alterações foram salvas com sucesso.",
           });
           onOpenChange(false);
           onSuccess?.();
         })
         .catch(() => {
           toast({
-            title: "Something went wrong",
-            description: "Please try again.",
+            title: budgetId
+              ? "Erro ao atualizar o orçamento"
+              : "Erro ao criar o orçamento",
+            description: "Tente novamente em alguns instantes.",
             variant: "destructive",
           });
         });
@@ -188,12 +191,12 @@ export function BudgetForm({
       <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {budgetId ? "Edit Budget" : "Create Budget"}
+            {budgetId ? "Editar Orçamento" : "Criar Orçamento"}
           </DialogTitle>
           <DialogDescription>
             {budgetId
-              ? "Update your budget and category allocations."
-              : "Create a new budget to track your spending."}
+              ? "Atualize seu orçamento e os valores por categoria."
+              : "Crie um novo orçamento para acompanhar seus gastos."}
           </DialogDescription>
         </DialogHeader>
 
@@ -218,9 +221,9 @@ export function BudgetForm({
                 render={({ field }) => (
                   <Field className="flex items-center justify-between rounded-lg border p-4">
                     <div>
-                      <FieldLabel>Active</FieldLabel>
+                      <FieldLabel>Ativo</FieldLabel>
                       <FieldDescription>
-                        Use this as the current budget
+                        Usar como orçamento atual
                       </FieldDescription>
                     </div>
                     <Switch
@@ -246,7 +249,7 @@ export function BudgetForm({
 
           <div>
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-medium">Categories</h3>
+              <h3 className="text-lg font-medium">Categorias</h3>
               <Button
                 type="button"
                 variant="outline"
@@ -254,7 +257,7 @@ export function BudgetForm({
                 onClick={() => append({ category_id: "", amount: "" })}
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Add
+                Adicionar
               </Button>
             </div>
 
@@ -289,14 +292,14 @@ export function BudgetForm({
               onClick={() => onOpenChange(false)}
               disabled={isPending}
             >
-              Cancel
+              Cancelar
             </Button>
             <Button type="submit" disabled={isPending}>
               {isPending
-                ? "Saving…"
+                ? "Salvando…"
                 : budgetId
-                  ? "Update budget"
-                  : "Create budget"}
+                  ? "Salvar orçamento"
+                  : "Criar orçamento"}
             </Button>
           </DialogFooter>
         </form>
@@ -318,40 +321,59 @@ function DateField({
   name: "start_date" | "end_date";
   label: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const startDate = useWatch({ control, name: "start_date" });
+
   return (
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel>{label}</FieldLabel>
-          <Popover modal>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className={cn(
-                  "w-full justify-start text-left font-normal",
-                  !field.value && "text-muted-foreground",
-                )}
-              >
-                {field.value
-                  ? format(field.value, "PPP", { locale: ptBR })
-                  : "Selecione uma data"}
-                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={field.value}
-                onSelect={field.onChange}
-              />
-            </PopoverContent>
-          </Popover>
-          <FieldError errors={[fieldState.error]} />
-        </Field>
-      )}
+      render={({ field, fieldState }) => {
+        // Open on the selected day; with no end date yet, open on the month
+        // after the start date instead of the current month.
+        const initialMonth =
+          field.value ??
+          (name === "end_date" && startDate
+            ? addMonths(startDate, 1)
+            : undefined);
+
+        return (
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel>{label}</FieldLabel>
+            <Popover modal open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !field.value && "text-muted-foreground",
+                  )}
+                >
+                  {field.value
+                    ? format(field.value, "PPP", { locale: ptBR })
+                    : "Selecione uma data"}
+                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={field.value}
+                  defaultMonth={initialMonth}
+                  onSelect={(date) => {
+                    // Clicking the selected day reports `undefined` (deselect).
+                    // Keep the current date and still close the picker.
+                    if (date) field.onChange(date);
+                    setOpen(false);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+            <FieldError errors={[fieldState.error]} />
+          </Field>
+        );
+      }}
     />
   );
 }
@@ -399,8 +421,8 @@ function BudgetItemRow({
         name={`budget_items.${index}.amount`}
         render={({ field, fieldState }) => (
           <Field className="w-32" data-invalid={fieldState.invalid}>
-            <FieldLabel>Quantidade</FieldLabel>
-            <Input {...field} type="number" step="0.01" placeholder="0.00" />
+            <FieldLabel>Valor (R$)</FieldLabel>
+            <Input {...field} type="number" step="0.01" placeholder="0,00" />
             <FieldError errors={[fieldState.error]} />
           </Field>
         )}

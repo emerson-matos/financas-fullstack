@@ -381,9 +381,11 @@ describe("useBulkCreateTransactions", () => {
   });
 
   it("should import transactions and invalidate queries", async () => {
-    vi.mocked(transactionService.importTransactions).mockResolvedValueOnce([
-      transaction,
-    ]);
+    vi.mocked(transactionService.importTransactions).mockResolvedValueOnce({
+      transactions: [transaction],
+      count: 1,
+      skipped: 0,
+    });
 
     const { result } = renderHook(() => useBulkCreateTransactions(), {
       wrapper: createWrapper(),

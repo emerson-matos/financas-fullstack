@@ -16,7 +16,7 @@ import { useUser } from "@/hooks/use-user";
 
 const profileSchema = z.object({
   nome: z.string().min(2, "Nome obrigatório"),
-  email: z.email(),
+  email: z.email("E-mail inválido"),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;

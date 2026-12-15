@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/api/auth";
 import { BadRequestAlertException } from "@/lib/api/errors";
 import { createClient } from "@/lib/supabase/server";
 import { Database } from "@/lib/supabase/types";
+import { assertAccountsOwned, findDuplicates } from "@/lib/ofx-import-dedup";
 
 type TransactionInsert = Database["thc"]["Tables"]["transactions"]["Insert"];
 
@@ -22,6 +23,8 @@ interface BulkTransactionRequest {
   kind: "DEBIT" | "CREDIT" | "TRANSFER" | "UNKNOWN";
   opts?: string;
   fitId?: string;
+  /** Accepted for older clients that sent the snake_case key. */
+  fit_id?: string;
 }
 
 function transformTransaction(
@@ -78,9 +81,10 @@ function transformTransaction(
     last_modified_by: userId,
   };
 
-  // Add fit_id if provided
-  if (tx.fitId) {
-    insert.fit_id = tx.fitId;
+  // Add fit_id (the OFX FITID) if provided
+  const fitId = (tx.fitId ?? tx.fit_id)?.trim();
+  if (fitId) {
+    insert.fit_id = fitId;
   }
 
   // Add opts if provided
@@ -145,11 +149,42 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Use Supabase batch upsert to prevent duplicates while allowing the rest of the batch to proceed
-    // The uniqueness is defined on (account_id, fit_id) for imported transactions
+    // Every target account must belong to the caller (RLS enforces this too).
+    await assertAccountsOwned(
+      supabase,
+      transformedTransactions.map((t) => t.account_id),
+      userId,
+    );
+
+    // Skip rows already imported: same (account_id, fit_id), or, without a
+    // FITID, same (account_id, transacted_at, amount, name).
+    const duplicateFlags = await findDuplicates(
+      supabase,
+      transformedTransactions.map((t) => ({
+        account_id: t.account_id,
+        fit_id: t.fit_id,
+        transacted_at: t.transacted_at as string,
+        amount: t.amount as number,
+        name: t.name,
+      })),
+    );
+    const toInsert = transformedTransactions.filter(
+      (_, i) => !duplicateFlags[i],
+    );
+
+    if (toInsert.length === 0) {
+      return createSuccessResponse(
+        { transactions: [], count: 0, skipped: transformedTransactions.length },
+        200,
+      );
+    }
+
+    // ON CONFLICT (account_id, fit_id) DO NOTHING still guards against races
+    // and against rows hidden from the pre-check (e.g. soft-deleted ones),
+    // using the unique index on (account_id, fit_id).
     const { data: created, error } = await supabase
       .from("transactions")
-      .upsert(transformedTransactions, {
+      .upsert(toInsert, {
         onConflict: "account_id,fit_id",
         ignoreDuplicates: true,
       })
@@ -164,10 +199,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const count = created?.length || 0;
     return createSuccessResponse(
       {
         transactions: created || [],
-        count: created?.length || 0,
+        count,
+        // Pre-detected duplicates plus any the database ignored on conflict.
+        skipped: transformedTransactions.length - count,
       },
       201,
     );
