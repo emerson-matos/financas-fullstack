@@ -1,14 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format } from "date-fns";
+import { addMonths, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CalendarIcon, Plus, Trash2 } from "lucide-react";
-import { useEffect, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   Controller,
   useFieldArray,
   useForm,
+  useWatch,
   type Control,
 } from "react-hook-form";
 
@@ -306,40 +307,58 @@ function DateField({
   name: "start_date" | "end_date";
   label: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const startDate = useWatch({ control, name: "start_date" });
+
   return (
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel>{label}</FieldLabel>
-          <Popover modal>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className={cn(
-                  "w-full justify-start text-left font-normal",
-                  !field.value && "text-muted-foreground",
-                )}
-              >
-                {field.value
-                  ? format(field.value, "PPP", { locale: ptBR })
-                  : "Selecione uma data"}
-                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={field.value}
-                onSelect={field.onChange}
-              />
-            </PopoverContent>
-          </Popover>
-          <FieldError errors={[fieldState.error]} />
-        </Field>
-      )}
+      render={({ field, fieldState }) => {
+        // Open on the selected day; with no end date yet, open on the month
+        // after the start date instead of the current month.
+        const initialMonth =
+          field.value ??
+          (name === "end_date" && startDate
+            ? addMonths(startDate, 1)
+            : undefined);
+
+        return (
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel>{label}</FieldLabel>
+            <Popover modal open={open} onOpenChange={setOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !field.value && "text-muted-foreground",
+                  )}
+                >
+                  {field.value
+                    ? format(field.value, "PPP", { locale: ptBR })
+                    : "Selecione uma data"}
+                  <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={field.value}
+                  defaultMonth={initialMonth}
+                  onSelect={(date) => {
+                    if (!date) return;
+                    field.onChange(date);
+                    setOpen(false);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+            <FieldError errors={[fieldState.error]} />
+          </Field>
+        );
+      }}
     />
   );
 }
