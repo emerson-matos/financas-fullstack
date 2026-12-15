@@ -98,7 +98,10 @@ test("logged-in pages cause no CSP violations", async ({ page }) => {
     await page.waitForLoadState("networkidle");
   }
 
-  expect(violations).toEqual([]);
+  // Vercel injects its toolbar script (vercel.live) into preview deployments
+  // only; it is not part of the app, and the app's CSP blocking it is fine.
+  const VERCEL_TOOLBAR = "https://vercel.live/";
+  expect(violations.filter((v) => !v.includes(VERCEL_TOOLBAR))).toEqual([]);
 });
 
 test("the Vercel bypass secret is never sent by the browser", async ({
