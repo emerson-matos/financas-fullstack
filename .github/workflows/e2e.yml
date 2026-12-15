@@ -1,0 +1,76 @@
+name: E2E
+
+# Runs the Playwright suite (e2e/) against every successful Vercel preview
+# deployment, and on demand against any URL. See e2e/README.md for the setup
+# this needs (GitHub environment `e2e`, its secrets, Vercel protection bypass).
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Deployment URL to test, e.g. https://<preview>.vercel.app"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Every run uses the same Supabase test account: never two at once. Queued
+# runs wait instead of cancelling a run halfway (which would leave records).
+concurrency:
+  group: e2e-shared-test-account
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: Playwright
+    # Vercel reports "Preview" for preview deployments (production deploys
+    # are "Production"); only test previews that finished successfully.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Preview')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Holds E2E_EMAIL, E2E_PASSWORD and VERCEL_AUTOMATION_BYPASS_SECRET.
+    environment: e2e
+    env:
+      E2E_BASE_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.base_url || github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+
+    steps:
+      # The commit that was deployed (deployment_status runs on the default
+      # branch otherwise); manual runs use the selected ref.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Playwright
+        run: pnpm test:e2e
+        env:
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
