@@ -130,6 +130,12 @@ export function RecurringTemplateForm({
             toast({ title: "Template atualizado com sucesso!" });
             onSuccess?.();
           },
+          onError: () =>
+            toast({
+              title: "Erro ao atualizar o template",
+              description: "Tente novamente em alguns instantes.",
+              variant: "destructive",
+            }),
         },
       );
     } else {
@@ -138,6 +144,12 @@ export function RecurringTemplateForm({
           toast({ title: "Template criado com sucesso!" });
           onSuccess?.();
         },
+        onError: () =>
+          toast({
+            title: "Erro ao criar o template",
+            description: "Tente novamente em alguns instantes.",
+            variant: "destructive",
+          }),
       });
     }
   }
@@ -151,6 +163,12 @@ export function RecurringTemplateForm({
         toast({ title: "Template excluído com sucesso!" });
         router.push("/dashboard/recurring");
       },
+      onError: () =>
+        toast({
+          title: "Erro ao excluir o template",
+          description: "Tente novamente em alguns instantes.",
+          variant: "destructive",
+        }),
     });
   }
 

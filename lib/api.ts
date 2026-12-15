@@ -13,6 +13,20 @@ type ApiResponse<T> = {
   data: T;
 };
 
+/**
+ * DELETE routes answer `204 No Content`; calling `response.json()` on an
+ * empty body throws, which turned every successful delete into an error.
+ */
+export async function parseJsonBody<T>(
+  response: Response,
+): Promise<ApiResponse<T>> {
+  if (response.status === 204 || response.status === 205) {
+    return undefined as unknown as ApiResponse<T>;
+  }
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as ApiResponse<T>;
+}
+
 // Callback for error handling
 let onError: ((error: Error) => void) | null = null;
 
@@ -94,7 +108,7 @@ export const api = {
         throw error;
       }
 
-      return response.json();
+      return parseJsonBody<T>(response);
     } catch (error) {
       if (error instanceof Error) onError?.(error);
       throw error;
@@ -123,7 +137,7 @@ export const api = {
         throw error;
       }
 
-      return response.json();
+      return parseJsonBody<T>(response);
     } catch (error) {
       if (error instanceof Error) onError?.(error);
       throw error;
@@ -152,7 +166,7 @@ export const api = {
         throw error;
       }
 
-      return response.json();
+      return parseJsonBody<T>(response);
     } catch (error) {
       if (error instanceof Error) onError?.(error);
       throw error;
@@ -181,7 +195,7 @@ export const api = {
         throw error;
       }
 
-      return response.json();
+      return parseJsonBody<T>(response);
     } catch (error) {
       if (error instanceof Error) onError?.(error);
       throw error;
@@ -208,7 +222,7 @@ export const api = {
         throw error;
       }
 
-      return response.json();
+      return parseJsonBody<T>(response);
     } catch (error) {
       if (error instanceof Error) onError?.(error);
       throw error;

@@ -86,7 +86,9 @@ export const useDeleteTransaction = () => {
 
   return useMutation({
     mutationFn: (id: string) => transactionService.deleteTransaction(id),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
+      // Drop the deleted record instead of refetching it (it would 404).
+      queryClient.removeQueries({ queryKey: ["transactions", id], exact: true });
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["chart-data"] });

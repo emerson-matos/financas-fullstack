@@ -1,42 +1,28 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+
+import { BackButton } from "@/components/back-button";
 import { Heading } from "@/components/heading";
-import { Separator } from "@/components/ui/separator";
 import {
   AccountForm,
-  FormValues,
+  type FormValues,
 } from "@/components/layout/accounts/account-create";
+import { Separator } from "@/components/ui/separator";
 import { useCreateAccount } from "@/hooks/use-accounts";
 import { useToast } from "@/hooks/use-toast";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { BackButton } from "@/components/back-button";
 
 export default function CreateAccountPage() {
   const router = useRouter();
   const { toast } = useToast();
   const createAccountMutation = useCreateAccount();
   const [isPending, startTransition] = useTransition();
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [createdAccountName, setCreatedAccountName] = useState("");
-  const [newAccountId, setNewAccountId] = useState("");
-  const [formKey, setFormKey] = useState(0);
 
   const handleSubmit = (values: FormValues) => {
     startTransition(async () => {
       try {
-        const accountData = {
+        const newAccount = await createAccountMutation.mutateAsync({
           identification: values.identification,
           initial_amount: values.initial_amount,
           currency: values.currency,
@@ -44,36 +30,27 @@ export default function CreateAccountPage() {
           credit_limit: values.credit_limit,
           bill_closing_day: values.bill_closing_day,
           bill_due_day: values.bill_due_day,
-        };
-
-        const newAccount = await createAccountMutation.mutateAsync(accountData);
-
-        setCreatedAccountName(values.identification);
-        setNewAccountId(newAccount.id);
-        setCreateDialogOpen(true);
+        });
 
         toast({
           title: "Conta criada com sucesso",
-          description: "A nova conta foi adicionada ao seu portfólio.",
+          description: `A conta "${values.identification}" foi adicionada.`,
         });
+        // Leave the form so a second click can't create a duplicate account.
+        router.push(
+          newAccount?.id
+            ? `/dashboard/accounts/${newAccount.id}`
+            : "/dashboard/accounts",
+        );
       } catch (error) {
         console.error(error);
         toast({
-          title: "Erro ao criar conta",
+          title: "Erro ao criar a conta",
           description: "Não foi possível criar a conta. Tente novamente.",
           variant: "destructive",
         });
       }
     });
-  };
-
-  const handleCreateAnother = () => {
-    setCreateDialogOpen(false);
-    setFormKey((prev) => prev + 1); // Force re-render to reset form
-  };
-
-  const handleViewAccount = () => {
-    router.push(`/dashboard/accounts/${newAccountId}`);
   };
 
   const isLoading = isPending || createAccountMutation.isPending;
@@ -89,32 +66,11 @@ export default function CreateAccountPage() {
       </div>
       <Separator />
       <AccountForm
-        key={formKey}
         onSubmit={handleSubmit}
         isLoading={isLoading}
         onClose={() => router.push("/dashboard/accounts")}
         mode="create"
       />
-
-      <AlertDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Conta criada com sucesso!</AlertDialogTitle>
-            <AlertDialogDescription>
-              A conta &quot;{createdAccountName}&quot; foi criada. O que você
-              gostaria de fazer agora?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleViewAccount}>
-              Ver nova conta
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={handleCreateAnother}>
-              Criar outra conta
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
