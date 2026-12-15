@@ -95,3 +95,56 @@ describe("DELETE /api/accounts/:id — cross-user isolation", () => {
     expect(res.status).not.toBe(204);
   });
 });
+
+describe("GET /api/accounts — list response shape", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSupabase.from.mockReturnThis();
+    mockSupabase.select.mockReturnThis();
+    mockSupabase.is.mockReturnThis();
+    mockSupabase.order.mockReturnThis();
+  });
+
+  it("returns { content, page } with the paging fields in order", async () => {
+    mockSupabase.range.mockResolvedValueOnce({
+      data: [{ id: "acc-1" }],
+      error: null,
+      count: 3,
+    });
+
+    const { GET } = await import("./route");
+    const res = await GET(
+      new NextRequest("http://localhost/api/accounts?page=1&size=2"),
+      { params: Promise.resolve({}) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(
+      JSON.stringify({
+        data: {
+          content: [{ id: "acc-1" }],
+          page: { size: 2, total_elements: 3, total_pages: 2, number: 1 },
+        },
+        statusCode: 200,
+      }),
+    );
+  });
+
+  it("falls back to an empty page when Supabase returns null data and count", async () => {
+    mockSupabase.range.mockResolvedValueOnce({
+      data: null,
+      error: null,
+      count: null,
+    });
+
+    const { GET } = await import("./route");
+    const res = await GET(new NextRequest("http://localhost/api/accounts"), {
+      params: Promise.resolve({}),
+    });
+
+    expect((await res.json()).data).toEqual({
+      content: [],
+      page: { size: 20, total_elements: 0, total_pages: 0, number: 0 },
+    });
+  });
+});
