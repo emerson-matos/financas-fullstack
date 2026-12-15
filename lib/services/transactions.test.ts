@@ -318,6 +318,41 @@ describe("transactionService", () => {
       );
       expect(result).toEqual(mockResponse);
     });
+
+    it("sends each row's OFX FITID as fitId, the key the bulk route reads", async () => {
+      mockApi.post.mockResolvedValueOnce({
+        data: { transactions: [], count: 2, skipped: 0 },
+      });
+
+      await transactionService.importTransactions([
+        {
+          description: "COMPRA MERCADO EXEMPLO",
+          amount: -42.5,
+          kind: "DEBIT",
+          transactedAt: "2026-12-01T00:00:00-03:00",
+          currency: "BRL",
+          accountId: "acc-1",
+          fitId: "20261201001",
+        },
+        {
+          description: "PIX RECEBIDO EXEMPLO",
+          amount: 100,
+          kind: "CREDIT",
+          transactedAt: "2026-12-02T00:00:00-03:00",
+          currency: "BRL",
+          accountId: "acc-1",
+          fitId: "20261202002",
+        },
+      ]);
+
+      const payload = mockApi.post.mock.calls[0][1] as {
+        transactions: Array<{ fitId?: string }>;
+      };
+      expect(payload.transactions.map((t) => t.fitId)).toEqual([
+        "20261201001",
+        "20261202002",
+      ]);
+    });
   });
 
   describe("parseFileImport", () => {
