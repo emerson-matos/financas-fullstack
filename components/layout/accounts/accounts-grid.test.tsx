@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { AccountsGrid } from "./accounts-grid";
+import { useAccounts } from "@/hooks/use-accounts";
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
@@ -105,6 +106,27 @@ describe("AccountsGrid", () => {
     expect(screen.getByText("Contas Correntes")).toBeInTheDocument();
     expect(screen.getByText("Poupança BB")).toBeInTheDocument();
     expect(screen.getByText("Cartões de Crédito")).toBeInTheDocument();
+  });
+});
+
+describe("AccountsGrid - accounts without a known type", () => {
+  it("lists them under Outras contas instead of hiding them", () => {
+    vi.mocked(useAccounts).mockReturnValueOnce({
+      data: [
+        ...mockAccounts,
+        { ...mockAccounts[0], id: "5", identification: "Conta sem tipo", kind: null },
+        { ...mockAccounts[0], id: "6", identification: "Conta estranha", kind: "LOAN" },
+      ],
+      isLoading: false,
+    } as never);
+
+    render(<AccountsGrid />);
+
+    const other = screen.getByTestId("account-group-other");
+    expect(other).toHaveTextContent("Outras contas");
+    expect(other).toHaveTextContent("(2)");
+    expect(other).toHaveTextContent("Conta sem tipo");
+    expect(other).toHaveTextContent("Conta estranha");
   });
 });
 

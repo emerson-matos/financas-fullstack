@@ -12,9 +12,17 @@ import {
   Wallet,
   PiggyBank,
   TrendingUp,
+  Landmark,
 } from "lucide-react";
 
-const typeOrder = ["CHECKING", "SAVINGS", "INVESTMENT", "CASH", "CREDIT_CARD"];
+const typeOrder = [
+  "CHECKING",
+  "SAVINGS",
+  "INVESTMENT",
+  "CASH",
+  "CREDIT_CARD",
+  "OTHER",
+];
 
 const typeConfig: Record<
   string,
@@ -25,12 +33,16 @@ const typeConfig: Record<
   INVESTMENT: { icon: TrendingUp, label: "Investimentos" },
   CREDIT_CARD: { icon: CreditCard, label: "Cartões de Crédito" },
   CASH: { icon: Wallet, label: "Carteira" },
+  // Accounts saved without a type (it's optional in the form) or with a type
+  // this grid doesn't know. Without this group they were never listed.
+  OTHER: { icon: Landmark, label: "Outras contas" },
 };
 
 function groupAccountsByType(accounts: Account[]): Record<string, Account[]> {
   return accounts.reduce(
     (groups, account) => {
-      const type = account.kind;
+      const type =
+        account.kind && account.kind in typeConfig ? account.kind : "OTHER";
       if (!groups[type]) {
         groups[type] = [];
       }
