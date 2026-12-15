@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "./route";
 
+let result: {
+  data: unknown[] | null;
+  error: null;
+  count: number | null;
+} = { data: [], error: null, count: 0 };
+
 const query = {
   select: vi.fn(),
   is: vi.fn(),
@@ -11,8 +17,7 @@ const query = {
   lte: vi.fn(),
   order: vi.fn(),
   range: vi.fn(),
-  then: (resolve: (value: unknown) => void) =>
-    resolve({ data: [], error: null, count: 0 }),
+  then: (resolve: (value: unknown) => void) => resolve(result),
 };
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -28,13 +33,45 @@ const get = (search: string) =>
     params: Promise.resolve({}),
   });
 
-describe("GET /api/transactions date range", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    for (const fn of Object.values(query)) {
-      if (vi.isMockFunction(fn)) fn.mockReturnValue(query);
-    }
+beforeEach(() => {
+  vi.clearAllMocks();
+  result = { data: [], error: null, count: 0 };
+  for (const fn of Object.values(query)) {
+    if (vi.isMockFunction(fn)) fn.mockReturnValue(query);
+  }
+});
+
+describe("GET /api/transactions list response shape", () => {
+  it("returns { content, page } with the paging fields in order", async () => {
+    result = { data: [{ id: "tx-1" }], error: null, count: 45 };
+
+    const response = await get("?page=2&size=20");
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(
+      JSON.stringify({
+        data: {
+          content: [{ id: "tx-1" }],
+          page: { size: 20, total_elements: 45, total_pages: 3, number: 2 },
+        },
+        statusCode: 200,
+      }),
+    );
   });
+
+  it("falls back to an empty page when Supabase returns null data and count", async () => {
+    result = { data: null, error: null, count: null };
+
+    const response = await get("");
+
+    expect((await response.json()).data).toEqual({
+      content: [],
+      page: { size: 20, total_elements: 0, total_pages: 0, number: 0 },
+    });
+  });
+});
+
+describe("GET /api/transactions date range", () => {
 
   it("filters whole São Paulo days with a half-open range", async () => {
     const response = await get("?start_date=2026-11-01&end_date=2026-11-30");

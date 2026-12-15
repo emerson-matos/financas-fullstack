@@ -21,7 +21,10 @@ const budget: Budget = {
 // Hook results must be referentially stable across renders, like React Query's,
 // or the form's reset effect re-runs on every render.
 const budgetQuery = { data: budget, isLoading: false };
-const categoriesQuery: { data: unknown[] | undefined } = { data: [] };
+const categoriesQuery: { data: unknown[] | undefined; isLoading: boolean } = {
+  data: [],
+  isLoading: false,
+};
 const mutation = { mutateAsync: vi.fn() };
 const toastApi = { toast: vi.fn() };
 
@@ -45,6 +48,7 @@ describe("BudgetForm", () => {
     // Clicking "Criar Orçamento" that early used to loop the reset effect
     // (React error #185, maximum update depth exceeded).
     categoriesQuery.data = undefined;
+    categoriesQuery.isLoading = true;
     try {
       render(<BudgetForm open onOpenChange={vi.fn()} />);
       expect(
@@ -52,6 +56,42 @@ describe("BudgetForm", () => {
           name: format(addMonths(new Date(), 1), "PPP", { locale: ptBR }),
         }),
       ).toBeInTheDocument();
+    } finally {
+      categoriesQuery.data = [];
+      categoriesQuery.isLoading = false;
+    }
+  });
+
+  it("shows a disabled category select while categories load", () => {
+    categoriesQuery.data = undefined;
+    categoriesQuery.isLoading = true;
+    try {
+      render(<BudgetForm open onOpenChange={vi.fn()} />);
+      const select = screen.getByRole("combobox");
+      expect(select).toBeDisabled();
+      expect(select).toHaveAttribute("aria-busy", "true");
+      expect(select).toHaveTextContent("Carregando categorias...");
+    } finally {
+      categoriesQuery.data = [];
+      categoriesQuery.isLoading = false;
+    }
+  });
+
+  it("shows an empty state when the user has no categories", () => {
+    render(<BudgetForm open onOpenChange={vi.fn()} />);
+    const select = screen.getByRole("combobox");
+    expect(select).toBeDisabled();
+    expect(select).not.toHaveAttribute("aria-busy");
+    expect(select).toHaveTextContent("Nenhuma categoria cadastrada");
+  });
+
+  it("enables the category select once categories arrive", () => {
+    categoriesQuery.data = [{ id: "cat-1", name: "Mercado" }];
+    try {
+      render(<BudgetForm open onOpenChange={vi.fn()} />);
+      const select = screen.getByRole("combobox");
+      expect(select).toBeEnabled();
+      expect(select).toHaveTextContent("Selecione uma categoria");
     } finally {
       categoriesQuery.data = [];
     }
