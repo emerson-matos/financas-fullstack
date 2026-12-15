@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { addMonths, format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { describe, expect, it, vi } from "vitest";
@@ -50,6 +51,41 @@ describe("BudgetForm", () => {
 
     expect(await screen.findByText(start)).toBeInTheDocument();
     expect(screen.getByText(end)).toBeInTheDocument();
+  });
+
+  it("explains why the only category cannot be removed", async () => {
+    const user = userEvent.setup();
+    render(<BudgetForm open onOpenChange={vi.fn()} />);
+
+    const [remove] = screen.getAllByRole("button", {
+      name: "Remover categoria",
+    });
+    const hint = screen.getByText(/precisa ter pelo menos uma categoria/i);
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute("aria-describedby", hint.id);
+
+    // With a second row either one can be removed, and the hint goes away.
+    await user.click(screen.getByRole("button", { name: /^(add|adicionar)/i }));
+
+    const buttons = screen.getAllByRole("button", {
+      name: "Remover categoria",
+    });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button).toBeEnabled();
+      expect(button).not.toHaveAttribute("aria-describedby");
+    }
+    expect(
+      screen.queryByText(/precisa ter pelo menos uma categoria/i),
+    ).not.toBeInTheDocument();
+
+    await user.click(buttons[1]);
+    expect(
+      screen.getByRole("button", { name: "Remover categoria" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/precisa ter pelo menos uma categoria/i),
+    ).toBeInTheDocument();
   });
 
   it("opens the end-date picker on the end month and closes it after picking", async () => {

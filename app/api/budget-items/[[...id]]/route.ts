@@ -2,20 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { BadRequestAlertException, NotFoundException } from "@/lib/api/errors";
-import {
-  paginate,
-  findById,
-  create,
-  update,
-  deleteById,
-} from "@/lib/supabase/queries";
+import { findById, create, update, deleteById } from "@/lib/supabase/queries";
+import { createClient } from "@/lib/supabase/server";
+
+// Columns the list can be sorted by. Anything else falls back to "id" instead
+// of reaching PostgREST as an unknown column (which would be a 500).
+const SORTABLE_COLUMNS = new Set([
+  "id",
+  "budget_id",
+  "category_id",
+  "amount",
+  "created_at",
+  "updated_at",
+]);
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id?: string[] }> },
 ) {
   try {
-    await requireAuth();
+    const { userId } = await requireAuth();
     const resolvedParams = await params;
     const id = resolvedParams?.id?.[0];
 
@@ -33,19 +39,50 @@ export async function GET(
       return createSuccessResponse(data);
     }
 
-    const page = parseInt(searchParams.get("page") || "0");
-    const size = parseInt(searchParams.get("size") || "20");
-    const sort = searchParams.get("sort") || "id";
-    const [sortField, sortOrder] = sort.split(",");
+    const page = Math.max(parseInt(searchParams.get("page") || "0") || 0, 0);
+    const size = Math.min(
+      Math.max(parseInt(searchParams.get("size") || "20") || 20, 1),
+      100,
+    );
+    const [sortParam, orderParam] = (searchParams.get("sort") || "id").split(
+      ",",
+    );
+    const sortField = SORTABLE_COLUMNS.has(sortParam) ? sortParam : "id";
+    const ascending = orderParam?.toLowerCase() !== "desc";
+    const budgetId = searchParams.get("budget_id");
 
-    const data = await paginate("budget_items", {
-      page,
-      size,
-      sort: sortField,
-      order: (sortOrder as "asc" | "desc") || "asc",
+    // budget_items has no user_id: ownership comes from the parent budget.
+    // RLS already limits rows to the caller's active budgets; the inner join
+    // filters on the owner explicitly as well. `budgets!inner()` joins
+    // without adding budget columns to the response.
+    const supabase = await createClient();
+    let query = supabase
+      .from("budget_items")
+      .select("*, budgets!inner()", { count: "exact" })
+      .eq("budgets.user_id", userId)
+      .is("budgets.deactivated_at", null);
+
+    if (budgetId) query = query.eq("budget_id", budgetId);
+
+    const { data, error, count } = await query
+      .order(sortField, { ascending })
+      .range(page * size, page * size + size - 1);
+
+    if (error) throw error;
+
+    const totalElements = count ?? 0;
+    const totalPages = Math.ceil(totalElements / size);
+
+    // Same page shape paginate() returned before.
+    return createSuccessResponse({
+      content: data ?? [],
+      totalElements,
+      totalPages,
+      currentPage: page,
+      pageSize: size,
+      hasNext: page < totalPages - 1,
+      hasPrevious: page > 0,
     });
-
-    return createSuccessResponse(data);
   } catch (error) {
     return createErrorResponse(error);
   }

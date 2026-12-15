@@ -70,6 +70,10 @@ import { CategoryBadge } from "@/components/category-badge";
 /* Defaults                                                                    */
 /* -------------------------------------------------------------------------- */
 
+// budgetFormSchema requires at least one item, so the remove button of the
+// only row stays disabled and this hint explains why.
+const LAST_ITEM_HINT_ID = "budget-last-item-hint";
+
 const createDefaultValues = (): BudgetFormValues => ({
   name: "",
   start_date: new Date(),
@@ -269,6 +273,16 @@ export function BudgetForm({
                 />
               ))}
             </div>
+
+            {fields.length === 1 && (
+              <p
+                id={LAST_ITEM_HINT_ID}
+                className="mt-2 text-sm text-muted-foreground"
+              >
+                O orçamento precisa ter pelo menos uma categoria. Para trocar
+                esta, adicione a nova categoria antes de remover esta.
+              </p>
+            )}
           </div>
 
           <DialogFooter>
@@ -421,6 +435,7 @@ function BudgetItemRow({
         onClick={onRemove}
         disabled={!canRemove}
         aria-label="Remover categoria"
+        aria-describedby={canRemove ? undefined : LAST_ITEM_HINT_ID}
       >
         <Trash2 className="size-4" />
       </Button>
