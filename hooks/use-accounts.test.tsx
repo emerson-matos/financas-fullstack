@@ -240,4 +240,37 @@ describe("useDeleteAccount", () => {
 
     expect(accountService.deleteAccount).toHaveBeenCalledWith("acc-123");
   });
+
+  it("does not refetch the deleted account while its detail page is still mounted", async () => {
+    vi.mocked(accountService.getAccount).mockResolvedValue({
+      id: "acc-1",
+    } as never);
+    vi.mocked(accountService.getAccounts).mockResolvedValue({
+      content: [],
+      page: { size: 20, total_elements: 0, total_pages: 0, number: 0 },
+    } as never);
+    vi.mocked(accountService.deleteAccount).mockResolvedValueOnce(undefined);
+
+    const { result, rerender } = renderHook(
+      () => ({
+        detail: useAccount("acc-1"),
+        list: useAccounts(),
+        remove: useDeleteAccount(),
+      }),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => expect(result.current.detail.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+    expect(accountService.getAccount).toHaveBeenCalledTimes(1);
+
+    result.current.remove.mutate("acc-1");
+    await waitFor(() => expect(result.current.remove.isSuccess).toBe(true));
+    rerender();
+
+    await waitFor(() =>
+      expect(accountService.getAccounts).toHaveBeenCalledTimes(2),
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    expect(accountService.getAccount).toHaveBeenCalledTimes(1);
+  });
 });
