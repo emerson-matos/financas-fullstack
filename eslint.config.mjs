@@ -43,7 +43,7 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": "off",
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "**/ui/*", "coverage/**"]),
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "**/ui/*", "coverage/**", "playwright-report/**", "test-results/**"]),
 ]);
 
 export default eslintConfig;

@@ -65,11 +65,24 @@
             fd
             git
             gh
+
+            # --- E2E (Playwright) ---
+            # Browsers built by nixpkgs: Playwright's own downloads don't run on
+            # NixOS. This MUST be the same version as @playwright/test in
+            # package.json (pinned exactly, no caret): each Playwright release
+            # expects its own browser revisions and refuses to start with
+            # others. When nixpkgs bumps playwright-driver, bump
+            # @playwright/test to the same version (and vice versa).
+            playwright-driver.browsers
           ];
 
           # Environment variables
           shellHook = ''
             export PATH=$PWD/node_modules/.bin:$PATH
+
+            # Use nixpkgs' Playwright browsers (see playwright-driver above).
+            export PLAYWRIGHT_BROWSERS_PATH=${pkgs.playwright-driver.browsers}
+            export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=true
 
             echo "🚀 Next.js + Supabase dev shell ready"
             echo "Node: $(node --version)"

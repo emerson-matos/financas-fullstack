@@ -18,6 +18,7 @@ pnpm lint                          # Run ESLint on entire codebase
 # Testing (Vitest + React Testing Library)
 pnpm test                          # Run all tests once
 pnpm test:watch                    # Run tests in watch mode
+pnpm test:e2e                      # Playwright e2e suite against a deployment (see e2e/README.md)
 pnpm test filename.test.ts         # Run single test file
 vitest run filename.test.ts        # Alternative: run single test file
 
@@ -117,6 +118,7 @@ const mutation = useMutation({
 - Use `vi.mock` for mocks. See the existing tests in `app/api/groups/` for patterns.
 - Use `renderHook` or `render` with `queryClientProvider` for React‑Query.
 - Test files *may* use relative imports.
+- **Exception: end-to-end tests** (Playwright, `*.spec.ts`) live in `e2e/`, not next to the source, and run against a deployed app with `pnpm test:e2e`. Vitest ignores `e2e/**`. They use one dedicated test account on the production Supabase project, so every record they create carries the run prefix (`uniqueName()`) and is deleted by the test and the cleanup teardown. See `e2e/README.md`.
 
 ## 5. Database / Supabase
 - Client‑side: `@/lib/supabase/client`.
