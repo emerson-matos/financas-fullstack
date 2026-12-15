@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ApiError } from "./errors";
 import {
   createErrorResponse,
+  createPagedContent,
   createSuccessResponse,
   NO_STORE_CACHE_CONTROL,
 } from "./handlers";
@@ -33,5 +34,21 @@ describe("API response cache headers", () => {
 
     expect(res.status).toBe(500);
     expect(res.headers.get("Cache-Control")).toBe(NO_STORE_CACHE_CONTROL);
+  });
+});
+
+describe("createPagedContent", () => {
+  it("builds the shared { content, page } list shape", () => {
+    expect(createPagedContent([{ id: 1 }], 45, 2, 20)).toEqual({
+      content: [{ id: 1 }],
+      page: { size: 20, total_elements: 45, total_pages: 3, number: 2 },
+    });
+  });
+
+  it("treats missing data and count as an empty page", () => {
+    expect(createPagedContent(null, null, 0, 10)).toEqual({
+      content: [],
+      page: { size: 10, total_elements: 0, total_pages: 0, number: 0 },
+    });
   });
 });

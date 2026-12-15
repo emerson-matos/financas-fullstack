@@ -94,19 +94,27 @@ describe("GET /api/budget-items (list)", () => {
     vi.clearAllMocks();
   });
 
-  it("returns 200 with a page of items", async () => {
+  it("returns 200 with a page of items in the shared {content, page} shape", async () => {
     const res = await list();
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.data).toMatchObject({
-      content: [{ id: "item-1" }],
-      totalElements: 1,
-      totalPages: 1,
-      currentPage: 0,
-      pageSize: 20,
-      hasNext: false,
-      hasPrevious: false,
+    // Same shape as /api/budgets and /api/transactions.
+    expect(body.data).toEqual({
+      content: [expect.objectContaining({ id: "item-1" })],
+      page: { size: 20, total_elements: 1, total_pages: 1, number: 0 },
+    });
+  });
+
+  it("reports the requested page in the page info", async () => {
+    const res = await list("?page=2&size=5");
+
+    const body = await res.json();
+    expect(body.data.page).toEqual({
+      size: 5,
+      total_elements: 1,
+      total_pages: 1,
+      number: 2,
     });
   });
 

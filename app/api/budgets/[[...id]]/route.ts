@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
+import {
+  createErrorResponse,
+  createPagedContent,
+  createSuccessResponse,
+} from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { BadRequestAlertException, NotFoundException } from "@/lib/api/errors";
 import { deleteById, update } from "@/lib/supabase/queries";
@@ -84,15 +88,7 @@ export async function GET(
 
     if (error) throw error;
 
-    return createSuccessResponse({
-      content: data ?? [],
-      page: {
-        number: page,
-        size,
-        total_elements: count ?? 0,
-        total_pages: Math.ceil((count ?? 0) / size),
-      },
-    });
+    return createSuccessResponse(createPagedContent(data, count, page, size));
   } catch (error) {
     return createErrorResponse(error);
   }

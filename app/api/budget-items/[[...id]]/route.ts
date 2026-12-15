@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
+import {
+  createErrorResponse,
+  createPagedContent,
+  createSuccessResponse,
+} from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { BadRequestAlertException, NotFoundException } from "@/lib/api/errors";
 import { findById, create, update, deleteById } from "@/lib/supabase/queries";
@@ -70,19 +74,8 @@ export async function GET(
 
     if (error) throw error;
 
-    const totalElements = count ?? 0;
-    const totalPages = Math.ceil(totalElements / size);
-
-    // Same page shape paginate() returned before.
-    return createSuccessResponse({
-      content: data ?? [],
-      totalElements,
-      totalPages,
-      currentPage: page,
-      pageSize: size,
-      hasNext: page < totalPages - 1,
-      hasPrevious: page > 0,
-    });
+    // Same { content, page } shape as /api/budgets and /api/transactions.
+    return createSuccessResponse(createPagedContent(data, count, page, size));
   } catch (error) {
     return createErrorResponse(error);
   }

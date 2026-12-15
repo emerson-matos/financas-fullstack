@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ApiError } from "@/lib/api/errors";
+import type { PageResponse as SharedPageResponse } from "@/lib/types";
 
 export interface ApiResponse<T> {
   data?: T;
@@ -93,6 +94,29 @@ export function createPageResponse<T>(
     pageSize,
     hasNext: pageNumber < totalPages - 1,
     hasPrevious: pageNumber > 0,
+  };
+}
+
+/**
+ * Builds the `{ content, page }` list shape the frontend reads
+ * (`PageResponse` in lib/types.ts), as /api/budgets and /api/transactions
+ * return it.
+ */
+export function createPagedContent<T>(
+  content: T[] | null | undefined,
+  totalElements: number | null | undefined,
+  pageNumber: number,
+  pageSize: number,
+): SharedPageResponse<T> {
+  const total = totalElements ?? 0;
+  return {
+    content: content ?? [],
+    page: {
+      size: pageSize,
+      total_elements: total,
+      total_pages: Math.ceil(total / pageSize),
+      number: pageNumber,
+    },
   };
 }
 
