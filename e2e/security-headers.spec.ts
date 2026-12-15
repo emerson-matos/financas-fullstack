@@ -1,0 +1,92 @@
+import { expect, test } from "@playwright/test";
+
+import { SUPABASE_AUTH_COOKIE, waitForApi } from "@/e2e/support";
+
+test("API responses with user data are never cached", async ({ page }) => {
+  const accounts = waitForApi(page, "GET", /^\/api\/accounts$/);
+  await page.goto("/dashboard/accounts");
+  const response = await accounts;
+
+  expect(response.status()).toBe(200);
+  const cacheControl = (await response.allHeaders())["cache-control"] ?? "";
+  expect(cacheControl).toContain("private");
+  expect(cacheControl).toContain("no-store");
+});
+
+test("the session cookie is Secure and SameSite=Lax", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/dashboard/home");
+  const authCookies = (await context.cookies()).filter((c) =>
+    SUPABASE_AUTH_COOKIE.test(c.name),
+  );
+
+  expect(authCookies.length).toBeGreaterThan(0);
+  for (const cookie of authCookies) {
+    expect({ name: cookie.name, secure: cookie.secure }).toEqual({
+      name: cookie.name,
+      secure: true,
+    });
+    expect({ name: cookie.name, sameSite: cookie.sameSite }).toEqual({
+      name: cookie.name,
+      sameSite: "Lax",
+    });
+  }
+});
+
+test("the CSP connect-src does not allow localhost", async ({ page }) => {
+  const response = await page.goto("/dashboard/home");
+  const csp = (await response!.allHeaders())["content-security-policy"];
+  expect(csp, "Content-Security-Policy header").toBeTruthy();
+
+  const connectSrc = csp
+    .split(";")
+    .map((directive) => directive.trim().replace(/\s+/g, " "))
+    .find((directive) => directive.startsWith("connect-src "));
+  expect(connectSrc, "connect-src directive").toBeTruthy();
+  expect(connectSrc).not.toContain("localhost");
+});
+
+test("logged-in pages cause no CSP violations", async ({ page }) => {
+  const violations: string[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    if (
+      /Content Security Policy|Refused to (load|connect|execute|apply)/i.test(
+        text,
+      )
+    ) {
+      violations.push(`console: ${text}`);
+    }
+  });
+  await page.exposeFunction("__e2eReportCsp", (violation: string) => {
+    violations.push(violation);
+  });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      const report = (
+        window as unknown as {
+          __e2eReportCsp: (v: string) => void;
+        }
+      ).__e2eReportCsp;
+      report(
+        `${event.effectiveDirective} blocked ${event.blockedURI} on ${location.pathname}`,
+      );
+    });
+  });
+
+  for (const path of [
+    "/dashboard/home",
+    "/dashboard/accounts",
+    "/dashboard/transactions",
+    "/dashboard/budgets",
+    "/dashboard/reports",
+    "/dashboard/import",
+  ]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+
+  expect(violations).toEqual([]);
+});
