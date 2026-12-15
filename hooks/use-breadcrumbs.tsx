@@ -9,23 +9,48 @@ type BreadcrumbItem = {
 };
 // This allows to add custom title as well
 const routeMapping: Record<string, Array<BreadcrumbItem>> = {
-  "/dashboard/home": [{ title: "Dashboard", link: "/dashboard/home" }],
+  "/dashboard/home": [{ title: "Painel", link: "/dashboard/home" }],
   "/dashboard/accounts": [
-    { title: "Dashboard", link: "/dashboard/home" },
+    { title: "Painel", link: "/dashboard/home" },
     { title: "Contas", link: "/dashboard/accounts" },
   ],
   "/dashboard/transactions": [
-    { title: "Dashboard", link: "/dashboard/home" },
+    { title: "Painel", link: "/dashboard/home" },
     { title: "Transações", link: "/dashboard/transactions" },
   ],
   "/dashboard/settings": [
-    { title: "Dashboard", link: "/dashboard/home" },
+    { title: "Painel", link: "/dashboard/home" },
     { title: "Configurações", link: "/dashboard/settings" },
   ],
   "/dashboard/recurring": [
-    { title: "Dashboard", link: "/dashboard/home" },
+    { title: "Painel", link: "/dashboard/home" },
     { title: "Recorrências", link: "/dashboard/recurring" },
   ],
+};
+// Portuguese titles for known path segments (the UI is pt-BR).
+const SEGMENT_TITLES: Record<string, { title: string; link?: string }> = {
+  dashboard: { title: "Painel" },
+  home: { title: "Resumo" },
+  accounts: { title: "Contas", link: "/dashboard/accounts" },
+  transactions: { title: "Transações", link: "/dashboard/transactions" },
+  recurring: { title: "Recorrências", link: "/dashboard/recurring" },
+  budgets: { title: "Orçamentos", link: "/dashboard/budgets" },
+  reports: { title: "Relatórios", link: "/dashboard/reports" },
+  timeline: { title: "Histórico", link: "/dashboard/timeline" },
+  import: { title: "Importar", link: "/dashboard/import" },
+  export: { title: "Exportar", link: "/dashboard/export" },
+  groups: { title: "Grupos", link: "/dashboard/groups" },
+  invites: { title: "Convites", link: "/dashboard/invites" },
+  settings: { title: "Configurações", link: "/dashboard/settings" },
+  profile: { title: "Perfil" },
+  details: { title: "Detalhes" },
+  edit: { title: "Editar" },
+};
+const NEW_ITEM_TITLES: Record<string, string> = {
+  accounts: "Nova conta",
+  transactions: "Nova transação",
+  recurring: "Nova recorrência",
+  budgets: "Novo orçamento",
 };
 // Move regex outside function to avoid performance issues
 const ACCOUNT_ID_REGEX = /\/dashboard\/accounts\/([^/]+)/;
@@ -87,26 +112,20 @@ export function useBreadcrumbs() {
           link: path,
         };
       }
-      // Special handling for common segments
-      switch (segment) {
-        case "dashboard":
-          return { title: "Dashboard", link: path };
-        case "accounts":
-          return { title: "Contas", link: "/dashboard/accounts" };
-        case "transactions":
-          return { title: "Transações", link: "/dashboard/transactions" };
-        case "recurring":
-          return { title: "Recorrências", link: "/dashboard/recurring" };
-        case "details":
-          return { title: "Detalhes", link: path };
-        case "edit":
-          return { title: "Editar", link: path };
-        default:
-          return {
-            title: segment.charAt(0).toUpperCase() + segment.slice(1),
-            link: path,
-          };
+      if (segment === "new") {
+        return {
+          title: NEW_ITEM_TITLES[segments[index - 1]] ?? "Novo",
+          link: path,
+        };
       }
+      const title = SEGMENT_TITLES[segment];
+      if (title) {
+        return { title: title.title, link: title.link ?? path };
+      }
+      return {
+        title: segment.charAt(0).toUpperCase() + segment.slice(1),
+        link: path,
+      };
     });
   }, [pathname, account, accountId, transaction, transactionId, recurringTemplate, recurringId]);
   return breadcrumbs;

@@ -1,5 +1,6 @@
 "use client";
 
+import { getAuthErrorMessage } from "@/lib/auth-errors";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,7 +28,7 @@ import { BackButton } from "@/components/back-button";
 import { LogInIcon } from "lucide-react";
 
 const loginSchema = z.object({
-  email: z.email().min(1, "Email é obrigatório"),
+  email: z.email("E-mail inválido").min(1, "E-mail é obrigatório"),
   password: z.string().min(1, "Senha é obrigatória"),
 });
 
@@ -64,7 +65,7 @@ export function LoginFormEmail() {
       }
     } catch (err: unknown) {
       console.error("Login error:", err);
-      setError(err instanceof Error ? err.message : "Ocorreu um erro");
+      setError(getAuthErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -81,7 +82,7 @@ export function LoginFormEmail() {
   return (
     <Card className="flex flex-col gap-6">
       <CardHeader className="text-center border-b">
-        <CardTitle className="text-2xl">Entrar com Email</CardTitle>
+        <CardTitle className="text-2xl">Entrar com e-mail</CardTitle>
         <CardDescription>Use seu email e senha para entrar</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -93,7 +94,7 @@ export function LoginFormEmail() {
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="login-email">Email</FieldLabel>
+                  <FieldLabel htmlFor="login-email">E-mail</FieldLabel>
                   <Input
                     {...field}
                     id="login-email"

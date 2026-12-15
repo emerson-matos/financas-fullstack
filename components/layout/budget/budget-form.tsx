@@ -159,16 +159,18 @@ export function BudgetForm({
       mutation
         .then(() => {
           toast({
-            title: budgetId ? "Budget updated" : "Budget created",
-            description: "Your changes have been saved successfully.",
+            title: budgetId ? "Orçamento atualizado" : "Orçamento criado",
+            description: "As alterações foram salvas com sucesso.",
           });
           onOpenChange(false);
           onSuccess?.();
         })
         .catch(() => {
           toast({
-            title: "Something went wrong",
-            description: "Please try again.",
+            title: budgetId
+              ? "Erro ao atualizar o orçamento"
+              : "Erro ao criar o orçamento",
+            description: "Tente novamente em alguns instantes.",
             variant: "destructive",
           });
         });
@@ -184,12 +186,12 @@ export function BudgetForm({
       <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {budgetId ? "Edit Budget" : "Create Budget"}
+            {budgetId ? "Editar Orçamento" : "Criar Orçamento"}
           </DialogTitle>
           <DialogDescription>
             {budgetId
-              ? "Update your budget and category allocations."
-              : "Create a new budget to track your spending."}
+              ? "Atualize seu orçamento e os valores por categoria."
+              : "Crie um novo orçamento para acompanhar seus gastos."}
           </DialogDescription>
         </DialogHeader>
 
@@ -214,9 +216,9 @@ export function BudgetForm({
                 render={({ field }) => (
                   <Field className="flex items-center justify-between rounded-lg border p-4">
                     <div>
-                      <FieldLabel>Active</FieldLabel>
+                      <FieldLabel>Ativo</FieldLabel>
                       <FieldDescription>
-                        Use this as the current budget
+                        Usar como orçamento atual
                       </FieldDescription>
                     </div>
                     <Switch
@@ -242,7 +244,7 @@ export function BudgetForm({
 
           <div>
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-medium">Categories</h3>
+              <h3 className="text-lg font-medium">Categorias</h3>
               <Button
                 type="button"
                 variant="outline"
@@ -250,7 +252,7 @@ export function BudgetForm({
                 onClick={() => append({ category_id: "", amount: "" })}
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Add
+                Adicionar
               </Button>
             </div>
 
@@ -275,14 +277,14 @@ export function BudgetForm({
               onClick={() => onOpenChange(false)}
               disabled={isPending}
             >
-              Cancel
+              Cancelar
             </Button>
             <Button type="submit" disabled={isPending}>
               {isPending
-                ? "Saving…"
+                ? "Salvando…"
                 : budgetId
-                  ? "Update budget"
-                  : "Create budget"}
+                  ? "Salvar orçamento"
+                  : "Criar orçamento"}
             </Button>
           </DialogFooter>
         </form>
@@ -385,8 +387,8 @@ function BudgetItemRow({
         name={`budget_items.${index}.amount`}
         render={({ field, fieldState }) => (
           <Field className="w-32" data-invalid={fieldState.invalid}>
-            <FieldLabel>Quantidade</FieldLabel>
-            <Input {...field} type="number" step="0.01" placeholder="0.00" />
+            <FieldLabel>Valor (R$)</FieldLabel>
+            <Input {...field} type="number" step="0.01" placeholder="0,00" />
             <FieldError errors={[fieldState.error]} />
           </Field>
         )}

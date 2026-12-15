@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { CalendarIcon, FileDown } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -59,6 +60,12 @@ type FormValues = z.infer<typeof formSchema>;
  * UTC day east of UTC, and the end date was compared as UTC midnight, which
  * dropped (almost) the whole last day.
  */
+const EXPORT_TYPE_LABELS: Record<FormValues["exportType"], string> = {
+  transactions: "transações",
+  accounts: "contas",
+  budgets: "orçamentos",
+};
+
 export function buildExportUrl(values: FormValues): string {
   let url = `/exports?type=${values.exportType}&format=${values.format}`;
   if (values.startDate) {
@@ -100,13 +107,15 @@ export function DataExport() {
         if (result.success) {
           handleDownloadSuccess();
         } else {
-          handleDownloadError(result.error || "Download failed");
+          handleDownloadError(
+            "Não foi possível baixar o arquivo. Tente novamente.",
+          );
         }
       } else {
         window.open(url, "_blank");
         toast({
           title: "Exportação bem-sucedida",
-          description: `Seus dados de ${values.exportType} foram exportados no formato ${values.format.toUpperCase()}.`,
+          description: `Seus dados de ${EXPORT_TYPE_LABELS[values.exportType]} foram exportados no formato ${values.format.toUpperCase()}.`,
         });
       }
     } catch (error) {
@@ -125,7 +134,7 @@ export function DataExport() {
     const values = form.getValues();
     toast({
       title: "Exportação bem-sucedida",
-      description: `Seus dados de ${values.exportType} foram exportados no formato ${values.format.toUpperCase()}.`,
+      description: `Seus dados de ${EXPORT_TYPE_LABELS[values.exportType]} foram exportados no formato ${values.format.toUpperCase()}.`,
     });
   };
 
@@ -240,7 +249,7 @@ export function DataExport() {
                             aria-invalid={fieldState.invalid}
                           >
                             {field.value ? (
-                              format(field.value, "PPP")
+                              format(field.value, "PPP", { locale: ptBR })
                             ) : (
                               <span>Selecione uma data</span>
                             )}
@@ -288,7 +297,7 @@ export function DataExport() {
                             aria-invalid={fieldState.invalid}
                           >
                             {field.value ? (
-                              format(field.value, "PPP")
+                              format(field.value, "PPP", { locale: ptBR })
                             ) : (
                               <span>Selecione uma data</span>
                             )}

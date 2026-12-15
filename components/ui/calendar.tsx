@@ -7,6 +7,7 @@ import {
   type DayButton,
   type Locale,
 } from "react-day-picker"
+import { ptBR } from "react-day-picker/locale"
 
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -18,7 +19,9 @@ function Calendar({
   showOutsideDays = true,
   captionLayout = "label",
   buttonVariant = "ghost",
-  locale,
+  // The app UI is Brazilian Portuguese: default month/weekday names and the
+  // navigation aria labels to pt-BR unless a caller overrides it.
+  locale = ptBR,
   formatters,
   components,
   ...props

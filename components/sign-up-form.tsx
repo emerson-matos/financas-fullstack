@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { getAuthErrorMessage } from "@/lib/auth-errors";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -85,7 +86,7 @@ export function SignUpForm({
       router.push("/auth/sign-up-success");
     } catch (err: unknown) {
       console.error("Sign up error:", err);
-      setError(err instanceof Error ? err.message : "Ocorreu um erro");
+      setError(getAuthErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -106,7 +107,7 @@ export function SignUpForm({
 
       if (error) throw error;
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Ocorreu um erro");
+      setError(getAuthErrorMessage(err));
       setIsOAuthLoading(false);
     }
   };
@@ -219,7 +220,7 @@ export function SignUpForm({
                   control={form.control}
                   render={({ field, fieldState }) => (
                     <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="signup-email">Email</FieldLabel>
+                      <FieldLabel htmlFor="signup-email">E-mail</FieldLabel>
                       <Input
                         {...field}
                         id="signup-email"
