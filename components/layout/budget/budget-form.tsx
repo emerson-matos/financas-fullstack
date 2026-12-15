@@ -348,8 +348,9 @@ function DateField({
                   selected={field.value}
                   defaultMonth={initialMonth}
                   onSelect={(date) => {
-                    if (!date) return;
-                    field.onChange(date);
+                    // Clicking the selected day reports `undefined` (deselect).
+                    // Keep the current date and still close the picker.
+                    if (date) field.onChange(date);
                     setOpen(false);
                   }}
                 />
