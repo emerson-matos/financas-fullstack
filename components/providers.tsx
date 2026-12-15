@@ -14,18 +14,26 @@ export function Providers({
   children: React.ReactNode;
 }>) {
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker
-          .register("/sw.js")
-          .then((registration) => {
-            console.log("SW registered: ", registration);
-          })
-          .catch((registrationError) => {
-            console.log("SW registration failed: ", registrationError);
-          });
-      });
+    if (!("serviceWorker" in navigator)) return;
+    const register = () => {
+      navigator.serviceWorker
+        // updateViaCache: "none" makes update checks bypass the HTTP cache,
+        // so a new sw.js is picked up right after a deploy.
+        .register("/sw.js", { updateViaCache: "none" })
+        .then((registration) => {
+          console.log("SW registered: ", registration);
+        })
+        .catch((registrationError) => {
+          console.log("SW registration failed: ", registrationError);
+        });
+    };
+    // The effect can run after "load" already fired; register right away then.
+    if (document.readyState === "complete") {
+      register();
+      return;
     }
+    window.addEventListener("load", register, { once: true });
+    return () => window.removeEventListener("load", register);
   }, []);
 
   return (
