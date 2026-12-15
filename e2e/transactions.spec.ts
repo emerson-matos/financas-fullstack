@@ -43,8 +43,7 @@ test("account and transaction lifecycle through the UI", async ({ page }) => {
     await page.waitForURL(/\/dashboard\/accounts\/new$/);
 
     await page.getByLabel("Identificação da Conta").fill(accountName);
-    // The type is optional in the form, but an account without one never
-    // shows in the Contas list (app bug, see the fixme test below).
+    // The type is optional; the test below covers an account without one.
     await page.getByRole("combobox", { name: "Tipo de Conta" }).click();
     await page.getByRole("option", { name: "Conta Corrente" }).click();
     const created = waitForApi(page, "POST", /^\/api\/accounts$/);
@@ -85,9 +84,6 @@ test("account and transaction lifecycle through the UI", async ({ page }) => {
   });
 
   await test.step("open it from the list", async () => {
-    // F5 first: the list is stale right after creating (app bug, see the
-    // fixme test below).
-    await page.reload();
     await page.getByText(transactionName, { exact: true }).first().click();
     await page.waitForURL(`**/dashboard/transactions/${transactionId}`);
     await expect(page.getByText(brl(12.34))).toBeVisible();
@@ -171,13 +167,9 @@ test("account and transaction lifecycle through the UI", async ({ page }) => {
   expect(watch.apiErrors).toEqual([]);
 });
 
-// APP BUG (found by this suite, not fixed here): creating, editing or deleting
-// a transaction invalidates the ["transactions"] queries but not ["timeline"],
-// which backs the Transações list and the account page's list. The list the
-// home page cached (staleTime 5 min) is shown as is, so the new transaction
-// is missing (and a deleted one stays clickable) until the user presses F5.
-// Fix: also invalidate ["timeline"] in the mutations in hooks/use-transactions.ts.
-test.fixme("a new transaction shows in Transações without reloading", async ({
+// Regression: the Transações list used to stay stale (["timeline"] was not
+// refreshed after a mutation) until the user pressed F5.
+test("a new transaction shows in Transações without reloading", async ({
   page,
   request,
 }) => {
@@ -205,12 +197,8 @@ test.fixme("a new transaction shows in Transações without reloading", async ({
   }
 });
 
-// APP BUG (found by this suite, not fixed here): "Tipo de Conta" is optional
-// in the new-account form, but the Contas grid only renders the known kinds
-// (components/layout/accounts/accounts-grid.tsx, typeOrder), so an account
-// saved without a type is counted in "Patrimônio Total" yet never listed: the
-// user can't click their way back to it.
-test.fixme("an account created without a type is listed in Contas", async ({
+// Regression: accounts without a type used to be missing from the Contas grid.
+test("an account created without a type is listed in Contas", async ({
   page,
   request,
 }) => {
