@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { SUPABASE_AUTH_COOKIE, waitForApi } from "@/e2e/support";
+import { BYPASS_HEADER, SUPABASE_AUTH_COOKIE, waitForApi } from "@/e2e/support";
 
 test("API responses with user data are never cached", async ({ page }) => {
   const accounts = waitForApi(page, "GET", /^\/api\/accounts$/);
@@ -89,4 +89,37 @@ test("logged-in pages cause no CSP violations", async ({ page }) => {
   }
 
   expect(violations).toEqual([]);
+});
+
+test("the Vercel bypass secret is never sent by the browser", async ({
+  page,
+  baseURL,
+}) => {
+  // Global setup trades the secret for Vercel's bypass cookie, scoped to the
+  // deployment. No request, to any origin (Supabase, Google or the deployment
+  // itself), may carry the secret header.
+  const base = new URL(baseURL!).origin;
+  const requests: {
+    origin: string;
+    headers: Promise<Record<string, string>>;
+  }[] = [];
+  page.on("request", (request) => {
+    requests.push({
+      origin: new URL(request.url()).origin,
+      headers: request.allHeaders(),
+    });
+  });
+
+  for (const path of ["/dashboard/home", "/dashboard/budgets"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+
+  const leaks: string[] = [];
+  for (const { origin, headers } of requests) {
+    if (BYPASS_HEADER in (await headers.catch(() => ({})))) leaks.push(origin);
+  }
+  expect(leaks).toEqual([]);
+  // Meaningful only if the pages talked to other origins too.
+  expect(requests.some((r) => r.origin !== base)).toBe(true);
 });

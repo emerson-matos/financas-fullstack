@@ -10,7 +10,7 @@ They codify the manual production QA checks and the regressions behind them.
 | `transactions.spec.ts` | create account → create transaction → edit (PUT 200, persists) → delete transaction → delete account, amounts in R$ |
 | `budgets.spec.ts` | "Criar Orçamento" while `/api/budgets` + `/api/categories` are still loading (React #185), create with 2 categories, "Remover categoria" rule, delete (204) |
 | `ofx-import.spec.ts` | synthetic 2-FITID OFX: first import creates both rows, re-import marks both "Duplicada" |
-| `security-headers.spec.ts` | `Cache-Control: private, no-store` on `/api`, session cookie `Secure` + `SameSite=Lax`, no `localhost` in CSP `connect-src`, no CSP violations |
+| `security-headers.spec.ts` | `Cache-Control: private, no-store` on `/api`, session cookie `Secure` + `SameSite=Lax`, no `localhost` in CSP `connect-src`, no CSP violations, no request carries the Vercel bypass header |
 
 Unlike the unit tests (next to their source, run by vitest), these live here
 and vitest ignores `e2e/**`.
@@ -46,7 +46,7 @@ nix develop --command pnpm exec playwright show-report
 | --- | --- |
 | `E2E_BASE_URL` | Deployment to test (required). |
 | `E2E_EMAIL`, `E2E_PASSWORD` | The dedicated test account. |
-| `VERCEL_AUTOMATION_BYPASS_SECRET` | Only for protected deployments (previews). Sent as `x-vercel-protection-bypass` + `x-vercel-set-bypass-cookie`. |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | Only for protected deployments (previews). Sent once, by `global-setup.ts`, as the `x-vercel-protection-bypass` header (+ `x-vercel-set-bypass-cookie`) to `E2E_BASE_URL` only; every context then uses Vercel's bypass cookie, scoped to that host. The secret never reaches Supabase, Google or a URL, and a test asserts no browser request carries the header. |
 | `E2E_EXPECT_EMPTY=1` | Optional: the cleanup step also asserts the account has no accounts, transactions, budgets or budget items left. |
 
 ## Test account and cleanup rules

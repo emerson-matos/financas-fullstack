@@ -7,7 +7,6 @@
 ```bash
 pnpm test               # Run all tests once
 pnpm test:watch         # Run tests in watch mode
-pnpm test:e2e           # Playwright e2e suite (needs E2E_BASE_URL etc., see e2e/README.md)
 pnpm db:reset           # Reset local database (applies all migrations)
 pnpm db:migrate         # Push migrations to local DB
 pnpm db:seed            # Reset and seed local database
@@ -19,7 +18,6 @@ pnpm lint               # Run ESLint
 
 - Test files use the `.test.ts` suffix and live **in the same directory as the file under test** — never inside `__tests__/` folders.
 - Use `vitest` with `vi.mock` for mocks. See existing tests in `app/api/groups/` for patterns.
-- **Exception: end-to-end tests.** Playwright specs (`*.spec.ts`) live in `e2e/` and run against a deployed app with `pnpm test:e2e` (vitest ignores `e2e/**`). They share one dedicated test account on the production Supabase project: prefix every record with the run id (`uniqueName()`) and delete what you create. See [e2e/README.md](./e2e/README.md).
 
 ## Security: User Ownership in API Handlers
 

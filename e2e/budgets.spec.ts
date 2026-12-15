@@ -38,7 +38,7 @@ test("opening the dialog while budgets and categories load does not crash", asyn
       pending.add(path);
       await new Promise((resolve) => setTimeout(resolve, 2_000));
       try {
-        await route.continue();
+        await route.fallback();
       } finally {
         pending.delete(path);
       }

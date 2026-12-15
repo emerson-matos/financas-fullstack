@@ -9,6 +9,15 @@ import {
 /** Where the setup project saves the logged-in session (gitignored). */
 export const STORAGE_STATE = "e2e/.auth/user.json";
 
+/**
+ * Logged-out state holding only Vercel's protection-bypass cookie (when a
+ * bypass secret is set), written by global-setup.ts (gitignored).
+ */
+export const BYPASS_STATE = "e2e/.auth/bypass.json";
+
+/** Header carrying the Vercel bypass secret; must never leave global setup. */
+export const BYPASS_HEADER = "x-vercel-protection-bypass";
+
 /** Prefix of every record created by the suite (any run). */
 export const E2E_PREFIX = "E2E-";
 
