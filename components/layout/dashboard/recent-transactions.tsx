@@ -15,11 +15,8 @@ export function RecentTransactions({ className }: { className?: string }) {
             Acompanhe o fluxo das suas finanças em tempo real
           </p>
         </div>
-        <Button>
-          <Link
-            href="/dashboard/transactions"
-            className="flex items-center gap-1"
-          >
+        <Button asChild>
+          <Link href="/dashboard/transactions">
             Ver todas <ArrowRightIcon />
           </Link>
         </Button>

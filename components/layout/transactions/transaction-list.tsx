@@ -12,7 +12,6 @@
  */
 "use client";
 
-import { useRouter } from "next/navigation";
 import { TimelineList } from "@/components/layout/timeline/timeline-list";
 import type { TimelineEntry } from "@/lib/types";
 
@@ -25,21 +24,16 @@ export function TransactionList({
   accountId,
   limit,
 }: TransactionListProps = {}) {
-  const router = useRouter();
-
-  const handleItemClick = (id: string, entry: TimelineEntry) => {
-    if (entry.entry_type === "TRANSACTION") {
-      router.push(
-        `/dashboard/${accountId ? `accounts/${accountId}/` : ""}transactions/${id}`,
-      );
-    }
-  };
+  const getItemHref = (entry: TimelineEntry) =>
+    entry.entry_type === "TRANSACTION"
+      ? `/dashboard/${accountId ? `accounts/${accountId}/` : ""}transactions/${entry.id}`
+      : undefined;
 
   return (
     <TimelineList
       accountId={accountId}
       limit={limit}
-      onItemClick={handleItemClick}
+      getItemHref={getItemHref}
     />
   );
 }

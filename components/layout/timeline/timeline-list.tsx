@@ -10,13 +10,14 @@ import type { TimelineEntry } from "@/lib/types";
 
 interface TimelineListProps {
   accountId?: string;
-  onItemClick?: (id: string, entry: TimelineEntry) => void;
+  /** Where an entry links to; entries without one aren't links. */
+  getItemHref?: (entry: TimelineEntry) => string | undefined;
   limit?: number;
 }
 
 export function TimelineList({
   accountId,
-  onItemClick,
+  getItemHref,
   limit,
 }: TimelineListProps) {
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
@@ -98,9 +99,7 @@ export function TimelineList({
               <TimelineItem
                 key={item.id}
                 item={item}
-                onItemClick={
-                  onItemClick ? () => onItemClick(item.id, item) : undefined
-                }
+                href={getItemHref?.(item)}
               />
             ))}
           </div>

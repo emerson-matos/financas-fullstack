@@ -60,12 +60,12 @@ export function BudgetCategories({ className }: { className?: string }) {
               O detalhamento das categorias do seu orçamento ativo.
             </CardDescription>
           </div>
-          <Link href="/dashboard/budgets?action=create">
-            <Button variant="outline">
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/budgets?action=create">
               <Plus className="h-4 w-4" />
               Criar Orçamento
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </CardHeader>
         <CardContent>
           <div className="flex h-[350px] flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -93,12 +93,12 @@ export function BudgetCategories({ className }: { className?: string }) {
             O detalhamento das categorias do seu orçamento ativo.
           </CardDescription>
         </div>
-        <Link href="/dashboard/budgets?action=create">
-          <Button variant="outline">
+        <Button variant="outline" asChild>
+          <Link href="/dashboard/budgets?action=create">
             <Plus className="h-4 w-4" />
             Criar Orçamento
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </CardHeader>
       <CardContent className="space-y-4">
         {activeBudget.budget_items?.length ? (

@@ -3,13 +3,6 @@ import { describe, it, expect, vi } from "vitest";
 import { AccountsGrid } from "./accounts-grid";
 import { useAccounts } from "@/hooks/use-accounts";
 
-// Mock next/navigation
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({
-    push: vi.fn(),
-  }),
-}));
-
 // Mock useAccounts hook
 const mockAccounts = [
   {
@@ -98,6 +91,16 @@ describe("AccountsGrid", () => {
     expect(screen.getByText("Itaú Conta")).toBeInTheDocument();
     expect(screen.getByText("Poupança BB")).toBeInTheDocument();
     expect(screen.getByText("Nubank Crédito")).toBeInTheDocument();
+  });
+
+  it("makes each card a link to its account page", () => {
+    render(<AccountsGrid />);
+
+    expect(screen.getByRole("link", { name: "Itaú Conta" })).toHaveAttribute(
+      "href",
+      "/dashboard/accounts/2",
+    );
+    expect(screen.getAllByRole("link")).toHaveLength(mockAccounts.length);
   });
 
   it("renders group labels", () => {

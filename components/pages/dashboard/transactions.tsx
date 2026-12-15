@@ -12,9 +12,11 @@ export function Transactions() {
           title={"Transações"}
           description="Aqui está uma lista de suas transações recentes!"
         />
-        <Button>
-          <Plus className="h-4 w-4" />
-          <Link href="/dashboard/transactions/new">Criar Transação</Link>
+        <Button asChild>
+          <Link href="/dashboard/transactions/new">
+            <Plus className="h-4 w-4" />
+            Criar Transação
+          </Link>
         </Button>
       </div>
       <Separator />

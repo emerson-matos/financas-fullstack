@@ -4,18 +4,17 @@ import { DashboardShell } from "@/components/layout/dashboard/dashboard-shell";
 import { Heading } from "@/components/heading";
 import { Separator } from "@/components/ui/separator";
 import { TimelineList } from "@/components/layout/timeline/timeline-list";
-import { useRouter } from "next/navigation";
 import type { TimelineEntry } from "@/lib/types";
 
 export function Timeline() {
-  const router = useRouter();
-
-  const handleItemClick = (id: string, entry: TimelineEntry) => {
+  const getItemHref = (entry: TimelineEntry) => {
     if (entry.entry_type === "TRANSACTION") {
-      router.push(`/dashboard/transactions/${id}`);
-    } else if (entry.highlight_type === "ACCOUNT_CREATED") {
-      router.push(`/dashboard/accounts/${entry.account_id}`);
+      return `/dashboard/transactions/${entry.id}`;
     }
+    if (entry.highlight_type === "ACCOUNT_CREATED") {
+      return `/dashboard/accounts/${entry.account_id}`;
+    }
+    return undefined;
   };
 
   return (
@@ -26,7 +25,7 @@ export function Timeline() {
       />
       <Separator />
 
-      <TimelineList onItemClick={handleItemClick} />
+      <TimelineList getItemHref={getItemHref} />
     </DashboardShell>
   );
 }
