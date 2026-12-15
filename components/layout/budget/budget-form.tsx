@@ -115,6 +115,7 @@ export function BudgetForm({
   });
 
   const { control, reset, handleSubmit } = form;
+  const budgetItemsError = form.formState.errors.budget_items;
 
   const { fields, append, remove } = useFieldArray({
     control,
@@ -280,6 +281,16 @@ export function BudgetForm({
                 />
               ))}
             </div>
+
+            {/* List-level error (e.g. no categories at all). With a resolver,
+                RHF stores it under `.root` for field arrays. */}
+            <FieldError
+              className="mt-2"
+              errors={[
+                budgetItemsError?.root ??
+                  (budgetItemsError?.message ? budgetItemsError : undefined),
+              ]}
+            />
 
             {fields.length === 1 && (
               <p

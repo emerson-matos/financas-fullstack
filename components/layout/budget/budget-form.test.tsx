@@ -70,6 +70,24 @@ describe("BudgetForm", () => {
     expect(screen.getByText(end)).toBeInTheDocument();
   });
 
+  it("shows the list-level error when the budget has no categories", async () => {
+    // An existing budget with no items (the API used to accept that) loads
+    // an empty list; submitting must say why instead of doing nothing.
+    const user = userEvent.setup();
+    mutation.mutateAsync.mockClear();
+    render(
+      <BudgetForm open onOpenChange={vi.fn()} budgetId={budget.id} />,
+    );
+    await screen.findByDisplayValue("Dezembro");
+
+    await user.click(screen.getByRole("button", { name: "Salvar orçamento" }));
+
+    expect(
+      await screen.findByText("Adicione pelo menos uma categoria"),
+    ).toBeInTheDocument();
+    expect(mutation.mutateAsync).not.toHaveBeenCalled();
+  });
+
   it("explains why the only category cannot be removed", async () => {
     const user = userEvent.setup();
     render(<BudgetForm open onOpenChange={vi.fn()} />);

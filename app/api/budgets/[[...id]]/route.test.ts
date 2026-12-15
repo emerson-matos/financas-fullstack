@@ -58,6 +58,164 @@ describe("DELETE /api/budgets/:id", () => {
   });
 });
 
+// ---- POST / PUT: a budget needs at least one category ----------------------
+
+const EMPTY_ITEMS_MESSAGE = "Adicione pelo menos uma categoria ao orçamento";
+
+/** Supabase stand-in for the write routes: rpc + the follow-up selects. */
+function writeClient(existingItems: { category_id: string; amount: number }[] = []) {
+  const rpc = vi.fn().mockResolvedValue({ data: "b-1", error: null });
+  const selects: string[] = [];
+  const from = vi.fn((table: string) => {
+    const builder: Record<string, unknown> = {};
+    builder.select = (columns: string) => {
+      selects.push(`${table}: ${columns.replace(/\s+/g, " ").trim()}`);
+      return builder;
+    };
+    builder.eq = () => builder;
+    builder.single = () =>
+      Promise.resolve({ data: { id: "b-1", budget_items: [] }, error: null });
+    builder.then = (resolve: (value: unknown) => unknown) =>
+      resolve({ data: existingItems, error: null });
+    return builder;
+  });
+  return { client: { rpc, from }, rpc, selects };
+}
+
+async function useWriteClient(
+  existingItems?: { category_id: string; amount: number }[],
+) {
+  const { createClient } = await import("@/lib/supabase/server");
+  const mock = writeClient(existingItems);
+  vi.mocked(createClient).mockResolvedValueOnce(mock.client as never);
+  return mock;
+}
+
+const budgetBody = {
+  name: "Dezembro",
+  start_date: "2026-12-01",
+  end_date: "2026-12-31",
+  is_active: true,
+};
+
+function jsonRequest(method: string, url: string, body: unknown) {
+  return new NextRequest(url, { method, body: JSON.stringify(body) });
+}
+
+describe("POST /api/budgets", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it.each([
+    ["missing", budgetBody],
+    ["empty", { ...budgetBody, budget_items: [] }],
+    ["not a list", { ...budgetBody, budget_items: "nope" }],
+  ])("rejects %s budget_items with 400", async (_, body) => {
+    const { rpc } = await useWriteClient();
+    const { POST } = await import("./route");
+
+    const res = await POST(
+      jsonRequest("POST", "http://localhost/api/budgets", body),
+    );
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(EMPTY_ITEMS_MESSAGE);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("creates a budget with at least one item", async () => {
+    const { rpc } = await useWriteClient();
+    const { POST } = await import("./route");
+
+    const res = await POST(
+      jsonRequest("POST", "http://localhost/api/budgets", {
+        ...budgetBody,
+        budget_items: [{ amount: 100, category: { id: "c-1" } }],
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(rpc).toHaveBeenCalledWith(
+      "create_budget_with_items",
+      expect.objectContaining({
+        p_budget_items: [{ category_id: "c-1", amount: 100 }],
+      }),
+    );
+  });
+});
+
+describe("PUT /api/budgets/:id", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("rejects an empty budget_items list with 400", async () => {
+    const { rpc } = await useWriteClient();
+    const { PUT } = await import("./route");
+
+    const res = await PUT(
+      jsonRequest("PUT", "http://localhost/api/budgets/b-1", {
+        ...budgetBody,
+        budget_items: [],
+      }),
+      makeParams("b-1"),
+    );
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(EMPTY_ITEMS_MESSAGE);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("updates the items when given", async () => {
+    const { rpc } = await useWriteClient();
+    const { PUT } = await import("./route");
+
+    const res = await PUT(
+      jsonRequest("PUT", "http://localhost/api/budgets/b-1", {
+        ...budgetBody,
+        budget_items: [{ amount: 50, category: { id: "c-2" } }],
+      }),
+      makeParams("b-1"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "update_budget_with_items",
+      expect.objectContaining({
+        p_budget_id: "b-1",
+        p_budget_items: [{ category_id: "c-2", amount: 50 }],
+      }),
+    );
+  });
+
+  it("keeps the current items when budget_items is omitted", async () => {
+    // update_budget_with_items replaces every item, so omitting the list
+    // must not reach it as [] (that would leave the budget empty).
+    const { rpc } = await useWriteClient([{ category_id: "c-9", amount: 70 }]);
+    const { PUT } = await import("./route");
+
+    const res = await PUT(
+      jsonRequest("PUT", "http://localhost/api/budgets/b-1", {
+        ...budgetBody,
+        name: "Renomeado",
+      }),
+      makeParams("b-1"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      "update_budget_with_items",
+      expect.objectContaining({
+        p_name: "Renomeado",
+        p_budget_items: [{ category_id: "c-9", amount: 70 }],
+      }),
+    );
+  });
+});
+
 // ---- schema: children of budgets must cascade -------------------------------
 
 /**

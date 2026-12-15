@@ -11,6 +11,47 @@ import { createClient } from "@/lib/supabase/server";
 import type { BudgetItemInput } from "@/lib/types";
 
 /* ============================================================================
+ * Budget items
+ * ========================================================================== */
+
+// A budget must have at least one category (the form enforces the same rule
+// in lib/schemas/budget-form.ts).
+const EMPTY_BUDGET_ITEMS_MESSAGE =
+  "Adicione pelo menos uma categoria ao orçamento";
+
+type RpcBudgetItem = { category_id: string; amount: number | null };
+
+function toRpcBudgetItems(items: unknown): RpcBudgetItem[] {
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new BadRequestAlertException(
+      EMPTY_BUDGET_ITEMS_MESSAGE,
+      "appBudget",
+      "budgetitemsrequired",
+    );
+  }
+  return (items as BudgetItemInput[]).map((item) => ({
+    category_id: item.category.id,
+    amount: item.amount,
+  }));
+}
+
+/**
+ * update_budget_with_items replaces every item with p_budget_items, so a PUT
+ * that omits the list re-sends the current items instead of wiping them.
+ */
+async function currentBudgetItems(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  budgetId: string,
+): Promise<RpcBudgetItem[]> {
+  const { data, error } = await supabase
+    .from("budget_items")
+    .select("category_id, amount")
+    .eq("budget_id", budgetId);
+  if (error) throw error;
+  return data ?? [];
+}
+
+/* ============================================================================
  * GET
  * ========================================================================== */
 
@@ -112,12 +153,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const budgetItems = (body.budget_items as BudgetItemInput[]).map(
-      (item) => ({
-        category_id: item.category.id,
-        amount: item.amount,
-      }),
-    );
+    const budgetItems = toRpcBudgetItems(body.budget_items);
 
     const { data: budgetId, error } = await supabase.rpc(
       "create_budget_with_items",
@@ -181,12 +217,11 @@ export async function PUT(
 
     const body = await request.json();
 
-    const budgetItems = (body.budget_items as BudgetItemInput[]).map(
-      (item) => ({
-        category_id: item.category.id,
-        amount: item.amount,
-      }),
-    );
+    // Reject an explicitly empty list; an omitted one keeps the current items.
+    const budgetItems =
+      body?.budget_items === undefined
+        ? await currentBudgetItems(supabase, id)
+        : toRpcBudgetItems(body.budget_items);
 
     const { data: budgetId, error } = await supabase.rpc(
       "update_budget_with_items",
