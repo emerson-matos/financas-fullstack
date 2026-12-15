@@ -8,12 +8,26 @@ They codify the manual production QA checks and the regressions behind them.
 | --- | --- |
 | `auth.spec.ts` | wrong password message, login, logout clears the `sb-*` cookies (then `/api/budgets` is 401), logged-out `/` calls no `/api` |
 | `transactions.spec.ts` | create account → create transaction → edit (PUT 200, persists) → delete transaction → delete account, amounts in R$ |
-| `budgets.spec.ts` | "Criar Orçamento" while `/api/budgets` + `/api/categories` are still loading (React #185), create with 2 categories, "Remover categoria" rule, delete (204) |
+| `budgets.spec.ts` | "Criar Orçamento" while `/api/budgets` + `/api/categories` are still loading (React #185), reached from the sidebar and from a bookmarked URL, create with 2 categories, "Remover categoria" rule, delete (204) |
 | `ofx-import.spec.ts` | synthetic 2-FITID OFX: first import creates both rows, re-import marks both "Duplicada" |
 | `security-headers.spec.ts` | `Cache-Control: private, no-store` on `/api`, session cookie `Secure` + `SameSite=Lax`, no `localhost` in CSP `connect-src`, no CSP violations, no request carries the Vercel bypass header |
 
 Unlike the unit tests (next to their source, run by vitest), these live here
 and vitest ignores `e2e/**`.
+
+## Navigate like a user
+
+Real users click through the app; they don't type deep URLs. So user flows
+start at a natural entry point (`/` → "Entrar" → "Continuar com e-mail" to log
+in, `/dashboard` once logged in: `openApp()`) and from there only click what a
+user would: sidebar items (`clickSidebar()`), buttons, links, cards, list rows.
+After a mutation, assert the URL the app took the user to and keep clicking
+from there; to check persistence, `page.reload()` the current page (F5).
+Select by role/label with the visible Portuguese text.
+
+`page.goto` to a deep URL is only for infrastructure checks
+(`security-headers.spec.ts` headers/cookies), API-level setup and cleanup, and
+the explicit "bookmarked /dashboard/budgets URL" test.
 
 ## Running locally
 

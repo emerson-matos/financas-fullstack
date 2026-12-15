@@ -21,7 +21,7 @@ test("a wrong password shows the translated error", async ({ page }) => {
 
 test("logging in reaches the dashboard", async ({ page }) => {
   await loginWithTestAccount(page);
-  await expect(page).toHaveURL(/\/dashboard(\/|$)/);
+  await expect(page).toHaveURL(/^https?:\/\/[^/]+\/dashboard(\/|$)/);
 });
 
 test("logged out, / makes no /api requests", async ({ page }) => {

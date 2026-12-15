@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { BYPASS_HEADER, SUPABASE_AUTH_COOKIE, waitForApi } from "@/e2e/support";
+import {
+  BYPASS_HEADER,
+  SUPABASE_AUTH_COOKIE,
+  clickSidebar,
+  openApp,
+  waitForApi,
+} from "@/e2e/support";
 
 test("API responses with user data are never cached", async ({ page }) => {
   const accounts = waitForApi(page, "GET", /^\/api\/accounts$/);
@@ -76,15 +82,19 @@ test("logged-in pages cause no CSP violations", async ({ page }) => {
     });
   });
 
-  for (const path of [
-    "/dashboard/home",
-    "/dashboard/accounts",
-    "/dashboard/transactions",
-    "/dashboard/budgets",
-    "/dashboard/reports",
-    "/dashboard/import",
+  // Walk the app the way a user does: land on /dashboard, then the sidebar.
+  await openApp(page);
+  await page.waitForLoadState("networkidle");
+  for (const [item, path] of [
+    ["Contas", "/dashboard/accounts"],
+    ["Transações", "/dashboard/transactions"],
+    ["Orçamentos", "/dashboard/budgets"],
+    ["Análises", "/dashboard/reports"],
+    ["Importar", "/dashboard/import"],
+    ["Resumo", "/dashboard/home"],
   ]) {
-    await page.goto(path);
+    await clickSidebar(page, item);
+    await page.waitForURL(`**${path}`);
     await page.waitForLoadState("networkidle");
   }
 

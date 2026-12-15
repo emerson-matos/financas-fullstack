@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  clickSidebar,
   deleteAccountDeep,
   expectNoCrashScreen,
+  openApp,
   runId,
   uniqueName,
   waitForApi,
@@ -83,7 +85,9 @@ test.afterAll(async ({ request }) => {
 });
 
 async function uploadStatement(page: Page) {
-  await page.goto("/dashboard/import");
+  await openApp(page);
+  await clickSidebar(page, "Importar");
+  await page.waitForURL(/\/dashboard\/import$/);
   await page
     .getByRole("combobox")
     .filter({ hasText: "Selecione uma conta" })
@@ -91,7 +95,11 @@ async function uploadStatement(page: Page) {
   await page.getByRole("option", { name: accountName }).click();
 
   const parsed = waitForApi(page, "POST", /^\/api\/transactions\/import$/);
-  await page.locator('input[type="file"]').setInputFiles({
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Selecionar Arquivos" }).click();
+  await (
+    await chooser
+  ).setFiles({
     name: "e2e-statement.ofx",
     mimeType: "application/x-ofx",
     buffer: syntheticOfx(),
@@ -112,6 +120,11 @@ test("importing a statement creates both rows", async ({ page }) => {
   expect((await imported).ok()).toBe(true);
   await expect(
     page.getByText("Transações importadas com sucesso!"),
+  ).toBeVisible();
+  // The import page resets for the next file.
+  await expect(page).toHaveURL(/\/dashboard\/import$/);
+  await expect(
+    page.getByRole("combobox").filter({ hasText: "Selecione uma conta" }),
   ).toBeVisible();
 
   const listed = await page.request.get(

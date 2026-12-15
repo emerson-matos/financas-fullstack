@@ -67,13 +67,29 @@ export async function fillSecret(locator: Locator, value: string) {
   }, value);
 }
 
-/** Logs in through the real e-mail/password form. */
+/*
+ * Navigation convention: user flows start at a natural entry point (`/` to
+ * log in, `/dashboard` once logged in) and from there only click what a user
+ * would click. Deep links are kept for infrastructure checks, API cleanup and
+ * the explicit "bookmarked URL" test.
+ */
+
+/**
+ * Logs in the way a visitor does: landing page → "Entrar" → "Continuar com
+ * e-mail" → e-mail/password form.
+ */
 export async function submitLoginForm(
   page: Page,
   email: string,
   password: string,
 ) {
-  await page.goto("/auth/login?emailLogin=true");
+  await page.goto("/");
+  await page.getByRole("link", { name: "Entrar", exact: true }).click();
+  await page.waitForURL(/\/auth\/login/);
+  await page.getByRole("link", { name: "Continuar com e-mail" }).click();
+  await expect(
+    page.getByText("Entrar com e-mail", { exact: true }),
+  ).toBeVisible();
   await fillSecret(page.getByLabel("E-mail", { exact: true }), email);
   await fillSecret(page.getByLabel("Senha", { exact: true }), password);
   await page.getByRole("button", { name: /^Entrar/ }).click();
@@ -82,7 +98,24 @@ export async function submitLoginForm(
 export async function loginWithTestAccount(page: Page) {
   const { email, password } = credentials();
   await submitLoginForm(page, email, password);
-  await page.waitForURL(/\/dashboard(\/|$)/, { timeout: 30_000 });
+  // Match the path only: the login URL itself carries "?returnTo=/dashboard".
+  await page.waitForURL((url) => url.pathname.startsWith("/dashboard"), {
+    timeout: 30_000,
+  });
+}
+
+/** Logged-in entry point: `/dashboard`, which lands on the home summary. */
+export async function openApp(page: Page) {
+  await page.goto("/dashboard");
+  await page.waitForURL(/\/dashboard\/home$/);
+}
+
+/** Clicks an item of the app sidebar, e.g. "Contas" or "Orçamentos". */
+export async function clickSidebar(page: Page, name: string) {
+  await page
+    .locator('[data-sidebar="sidebar"]')
+    .getByRole("link", { name, exact: true })
+    .click();
 }
 
 /** Name pattern of the Supabase session cookie, possibly chunked (`.0`, `.1`). */
