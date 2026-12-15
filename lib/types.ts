@@ -487,6 +487,8 @@ export interface ParsedTransaction {
   transacted_at: string;
   kind: "DEBIT" | "CREDIT" | "TRANSFER" | "UNKNOWN";
   fitId?: string;
+  /** Already imported into this account (same FITID, or same date/amount/name). */
+  duplicate?: boolean;
   originalData: string;
 }
 
@@ -494,12 +496,22 @@ export interface ImportStatistics {
   totalRecords: number;
   successfulRecords: number;
   failedRecords: number;
+  /** Parsed rows already present in the account. */
+  duplicateRecords?: number;
 }
 
 export interface ImportResult {
   transactions: Array<ParsedTransaction>;
   statistics: ImportStatistics;
   errors: Array<string>;
+}
+
+export interface BulkImportResult {
+  transactions: Array<Transaction>;
+  /** Rows inserted. */
+  count: number;
+  /** Rows skipped as duplicates of existing transactions. */
+  skipped: number;
 }
 
 // Net Worth Report DTOs

@@ -42,6 +42,46 @@ import { validateFile } from "@/lib/file-validation";
 
 type ImportStep = "upload" | "review";
 
+/** A parsed row ready to import; `duplicate` marks one already in the account. */
+export type ImportRow = CreateTransactionRequest & { duplicate?: boolean };
+
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/** Toast text after a bulk import, e.g. "3 transações importadas, 2 duplicadas ignoradas". */
+export function importSummary(count: number, skipped: number): string {
+  const imported = plural(
+    count,
+    "transação importada",
+    "transações importadas",
+  );
+  if (skipped === 0) return imported;
+  const ignored = plural(skipped, "duplicada ignorada", "duplicadas ignoradas");
+  return count === 0
+    ? `Nenhuma transação nova: ${ignored}`
+    : `${imported}, ${ignored}`;
+}
+
+/** Maps a row from /api/transactions/import to the bulk-create payload row. */
+export function toImportRow(
+  t: ParsedTransaction,
+  accountId: string,
+  categoryId: string,
+): ImportRow {
+  return {
+    accountId,
+    description: t.description,
+    amount: t.amount,
+    transactedAt: t.transacted_at,
+    kind: t.kind,
+    categoryId,
+    currency: "BRL", // Default currency for imported transactions
+    // The bank's unique id, stored in transactions.fit_id for deduplication.
+    fitId: t.fitId,
+    duplicate: t.duplicate,
+  };
+}
+
 interface FileInfo {
   name: string;
   content: string;
@@ -73,12 +113,13 @@ function StatCard({
 }: {
   value: number;
   label: string;
-  variant?: "default" | "success" | "error";
+  variant?: "default" | "success" | "error" | "warning";
 }) {
   const colors = {
     default: "bg-blue-50 text-blue-600",
     success: "bg-green-50 text-green-600",
     error: "bg-red-50 text-red-600",
+    warning: "bg-amber-50 text-amber-600",
   };
 
   return (
@@ -120,7 +161,7 @@ export function ReviewTable({
   transactions,
   categories,
 }: {
-  transactions: CreateTransactionRequest[];
+  transactions: ImportRow[];
   categories?: Category[];
 }) {
   const getCategoryName = (id?: string) => {
@@ -177,9 +218,17 @@ export function ReviewTable({
         </TableHeader>
         <TableBody>
           {transactions.map((transaction, index) => (
-            <TableRow key={index}>
+            <TableRow
+              key={index}
+              className={cn(transaction.duplicate && "opacity-60")}
+            >
               <TableCell>{getKindBadge(transaction.kind)}</TableCell>
               <TableCell className="max-w-md truncate">
+                {transaction.duplicate && (
+                  <Badge variant="outline" className="mr-2">
+                    Duplicada
+                  </Badge>
+                )}
                 {transaction.description}
               </TableCell>
               <TableCell>
@@ -210,9 +259,7 @@ export function DataImport() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(
     "c0000000-0000-0000-0000-000000000002", // Default to "Desconhecido"
   );
-  const [transactions, setTransactions] = useState<CreateTransactionRequest[]>(
-    [],
-  );
+  const [transactions, setTransactions] = useState<ImportRow[]>([]);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -221,6 +268,9 @@ export function DataImport() {
   const parseFileMutation = useParseFileImport();
   const importMutation = useBulkCreateTransactions();
   const isMobile = useIsMobile();
+
+  const duplicateCount = transactions.filter((t) => t.duplicate).length;
+  const newCount = transactions.length - duplicateCount;
 
   const reset = () => {
     setCurrentStep("upload");
@@ -242,7 +292,7 @@ export function DataImport() {
     try {
       // Parse all files
       const fileInfos: FileInfo[] = [];
-      const allTransactionsToCreate: CreateTransactionRequest[] = [];
+      const allTransactionsToCreate: ImportRow[] = [];
       const allParsedTransactions: ParsedTransaction[] = []; // New array to collect all ParsedTransactions
       let totalSuccess = 0;
       let totalFailed = 0;
@@ -269,16 +319,9 @@ export function DataImport() {
           // Collect all ParsedTransactions
           allParsedTransactions.push(...result.transactions);
 
-          const mappedTransactionsForCreation: CreateTransactionRequest[] =
-            result.transactions.map((t) => ({
-              accountId: selectedAccountId,
-              description: t.description,
-              amount: t.amount,
-              transactedAt: t.transacted_at,
-              kind: t.kind,
-              categoryId: selectedCategoryId,
-              currency: "BRL", // Default currency for imported transactions
-            }));
+          const mappedTransactionsForCreation = result.transactions.map((t) =>
+            toImportRow(t, selectedAccountId, selectedCategoryId),
+          );
 
           allTransactionsToCreate.push(...mappedTransactionsForCreation);
           totalSuccess += result.statistics.successfulRecords;
@@ -299,14 +342,21 @@ export function DataImport() {
           totalRecords: totalSuccess + totalFailed,
           successfulRecords: totalSuccess,
           failedRecords: totalFailed,
+          duplicateRecords: allTransactionsToCreate.filter((t) => t.duplicate)
+            .length,
         },
         errors: allErrors,
       });
 
       if (allTransactionsToCreate.length > 0) {
         setCurrentStep("review");
+        const duplicates = allTransactionsToCreate.filter(
+          (t) => t.duplicate,
+        ).length;
         toast.success(
-          `${allTransactionsToCreate.length} transações prontas para revisão`,
+          duplicates > 0
+            ? `${allTransactionsToCreate.length} transações prontas para revisão (${duplicates} já importadas)`
+            : `${allTransactionsToCreate.length} transações prontas para revisão`,
         );
       } else {
         toast.error("Nenhuma transação encontrada nos arquivos");
@@ -370,8 +420,14 @@ export function DataImport() {
 
   const handleConfirmImport = () => {
     importMutation.mutate(transactions, {
-      onSuccess: () => {
-        toast.success("Transações importadas com sucesso!");
+      onSuccess: (result) => {
+        const count = result?.count ?? 0;
+        const skipped = result?.skipped ?? 0;
+        if (skipped > 0) {
+          toast.success(importSummary(count, skipped));
+        } else {
+          toast.success("Transações importadas com sucesso!");
+        }
         reset();
       },
       onError: (error) => {
@@ -491,7 +547,7 @@ export function DataImport() {
             <FileList files={files} />
 
             {/* Statistics */}
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <StatCard
                 value={importResult.statistics.totalRecords}
                 label="Total"
@@ -507,7 +563,23 @@ export function DataImport() {
                 label="Erros"
                 variant="error"
               />
+              <StatCard
+                value={duplicateCount}
+                label="Duplicadas"
+                variant="warning"
+              />
             </div>
+
+            {duplicateCount > 0 && (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  {duplicateCount === 1
+                    ? "1 transação já foi importada nesta conta e será ignorada."
+                    : `${duplicateCount} transações já foram importadas nesta conta e serão ignoradas.`}
+                </AlertDescription>
+              </Alert>
+            )}
 
             {/* Errors */}
             {importResult.errors.length > 0 && (
@@ -544,11 +616,13 @@ export function DataImport() {
               </Button>
               <Button
                 onClick={handleConfirmImport}
-                disabled={importMutation.isPending}
+                disabled={importMutation.isPending || newCount === 0}
               >
                 {importMutation.isPending
                   ? "Importando..."
-                  : `Importar ${transactions.length} Transações`}
+                  : newCount === 0
+                    ? "Nenhuma transação nova"
+                    : `Importar ${newCount} Transações`}
               </Button>
             </div>
           </div>

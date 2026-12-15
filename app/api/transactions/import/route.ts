@@ -4,6 +4,12 @@ import { requireAuth } from "@/lib/api/auth";
 import { BadRequestAlertException } from "@/lib/api/errors";
 import { Ofx } from "ofx-data-extractor";
 import { ofxTransactedAt } from "@/lib/ofx-date";
+import {
+  assertAccountsOwned,
+  findDuplicates,
+  normalizeFitId,
+} from "@/lib/ofx-import-dedup";
+import { createClient } from "@/lib/supabase/server";
 
 // Type definitions for OFX data structure
 interface OfxRawTransaction {
@@ -29,6 +35,8 @@ interface OfxTransaction {
   // Additional fields for reference
   fitId?: string;
   memo?: string;
+  /** Already imported into this account (see lib/ofx-import-dedup). */
+  duplicate?: boolean;
 }
 
 interface BankTransactionList {
@@ -91,6 +99,7 @@ interface ParseOfxResponse {
     totalRecords: number;
     successfulRecords: number;
     failedRecords: number;
+    duplicateRecords: number;
   };
   errors: string[];
 }
@@ -142,7 +151,7 @@ function transformTransaction(
     kind,
     currency,
     // Additional fields for reference
-    fitId: t.FITID,
+    fitId: normalizeFitId(t.FITID),
     memo: t.MEMO,
   };
 }
@@ -296,7 +305,7 @@ function extractCurrency(data: OfxData): string | undefined {
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     // Authentication
-    await requireAuth();
+    const { userId } = await requireAuth();
 
     // Parse and validate request body
     const body = (await request.json()) as RequestBody;
@@ -363,6 +372,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             totalRecords: 0,
             successfulRecords: 0,
             failedRecords: 0,
+            duplicateRecords: 0,
           },
           errors: ["No transactions found in OFX file"],
         } as ParseOfxResponse,
@@ -396,12 +406,37 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
     });
 
+    // Mark rows already imported into this account so the preview can show
+    // them. The bulk route re-checks on import; this is only informational.
+    let duplicateRecords = 0;
+    if (transactions.length > 0) {
+      const supabase = await createClient();
+      await assertAccountsOwned(supabase, [body.account_id], userId);
+      const flags = await findDuplicates(
+        supabase,
+        transactions.map((t) => ({
+          account_id: t.accountId,
+          fit_id: t.fitId,
+          transacted_at: t.transacted_at,
+          amount: t.amount,
+          // The import UI doesn't set a name, so the bulk route stores
+          // name = description.
+          name: t.name || t.description,
+        })),
+      );
+      transactions.forEach((t, i) => {
+        t.duplicate = flags[i];
+        if (flags[i]) duplicateRecords++;
+      });
+    }
+
     const result: ParseOfxResponse = {
       transactions,
       statistics: {
         totalRecords: rawTransactions.length,
         successfulRecords: transactions.length,
         failedRecords: rawTransactions.length - transactions.length,
+        duplicateRecords,
       },
       errors,
     };
