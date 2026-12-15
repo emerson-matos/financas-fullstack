@@ -11,7 +11,7 @@ import {
   Clock,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import type { TimelineEntry } from "@/lib/types";
 
 interface TimelineItemProps {
@@ -75,13 +75,6 @@ export function TimelineItem({ item, onItemClick }: TimelineItemProps) {
           className: "bg-muted text-muted-foreground border-border",
         };
     }
-  };
-
-  const formatCurrency = (amount: number, currency: string) => {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: currency,
-    }).format(amount);
   };
 
   const badgeConfig = getBadgeConfig();

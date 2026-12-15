@@ -15,7 +15,7 @@ export const Footer = () => {
         </p>
         <p className="text-[10px]">
           Utilizamos cookies analytics para melhorar sua experiência.{" "}
-          <a href="/privacidade" className="hover:underline">
+          <a href="/privacy" className="hover:underline">
             Política de Privacidade
           </a>
         </p>

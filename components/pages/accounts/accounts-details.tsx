@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Heading } from "@/components/heading";
-import { cn } from "@/lib/utils";
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { cn, formatCurrency } from "@/lib/utils";
 import { useAccount, useDeleteAccount } from "@/hooks/use-accounts";
 import { useToast } from "@/hooks/use-toast";
 import { TransactionList } from "@/components/layout/transactions/transaction-list";
@@ -17,22 +18,30 @@ export function AccountDetails({ id }: { id: string }) {
   const { toast } = useToast();
   const router = useRouter();
   const { data: account, isLoading } = useAccount(id);
-  const { mutate: deleteAccount } = useDeleteAccount();
+  const { mutate: deleteAccount, isPending: isDeleting } = useDeleteAccount();
 
-  const handleDelete = async () => {
-    deleteAccount(id);
-    toast({
-      title: "Conta excluída",
-      description: "A conta foi excluída com sucesso.",
+  const handleDelete = () => {
+    deleteAccount(id, {
+      onSuccess: () => {
+        toast({
+          title: "Conta excluída",
+          description: "A conta foi excluída com sucesso.",
+        });
+        router.replace("/dashboard/accounts");
+      },
+      onError: () => {
+        toast({
+          title: "Erro ao excluir a conta",
+          description:
+            "Não foi possível excluir a conta. Tente novamente em alguns instantes.",
+          variant: "destructive",
+        });
+      },
     });
-    router.push("/dashboard/accounts");
   };
 
   const currency = account?.currency ?? "BRL";
-  const formatted = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: currency,
-  }).format(account?.current_amount || 0);
+  const formatted = formatCurrency(account?.current_amount || 0, currency);
 
   if (isLoading) {
     return (
@@ -72,9 +81,12 @@ export function AccountDetails({ id }: { id: string }) {
           >
             Editar
           </Button>
-          <Button variant="destructive" onClick={handleDelete}>
-            Excluir
-          </Button>
+          <ConfirmDeleteDialog
+            title="Excluir conta?"
+            description={`A conta "${account?.identification ?? ""}" será excluída. Esta ação não pode ser desfeita.`}
+            onConfirm={handleDelete}
+            isDeleting={isDeleting}
+          />
         </div>
       </div>
 
@@ -110,10 +122,7 @@ export function AccountDetails({ id }: { id: string }) {
                     Limite Total
                   </div>
                   <div className="text-xl font-semibold">
-                    {new Intl.NumberFormat("pt-BR", {
-                      style: "currency",
-                      currency: currency,
-                    }).format(account.credit_limit || 0)}
+                    {formatCurrency(account.credit_limit || 0, currency)}
                   </div>
                 </div>
                 <div className="space-y-1">
@@ -121,12 +130,10 @@ export function AccountDetails({ id }: { id: string }) {
                     Limite Disponível
                   </div>
                   <div className="text-xl font-semibold text-emerald-600">
-                    {new Intl.NumberFormat("pt-BR", {
-                      style: "currency",
-                      currency: currency,
-                    }).format(
+                    {formatCurrency(
                       (account.credit_limit || 0) +
                         (account.current_amount || 0),
+                      currency,
                     )}
                   </div>
                 </div>

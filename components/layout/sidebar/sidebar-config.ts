@@ -60,7 +60,7 @@ export const defaultSidebarConfig: AppSidebarConfig = {
         },
         {
           id: "budgets",
-          title: "Metas",
+          title: "Orçamentos",
           url: "/dashboard/budgets",
           icon: Target,
           description: "Limites de gastos",

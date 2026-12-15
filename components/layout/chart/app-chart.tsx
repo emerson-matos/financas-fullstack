@@ -10,13 +10,14 @@ import {
 } from "@/components/ui/chart";
 import { useChartData } from "@/hooks/use-chart-data";
 const chartConfig = {
+  // Money out in red, money in in green (same palette as the reports).
   debit: {
     label: "Débito",
-    color: "var(--chart-1)",
+    color: "oklch(0.577 0.245 27.325)",
   },
   credit: {
     label: "Crédito",
-    color: "var(--chart-2)",
+    color: "oklch(0.627 0.194 149.214)",
   },
 } satisfies ChartConfig;
 export function AppChart({ accountId }: { accountId?: string }) {
@@ -58,7 +59,12 @@ export function AppChart({ accountId }: { accountId?: string }) {
             tickFormatter={(value) => value.slice(0, 3)}
           />
           <ChartTooltip content={<ChartTooltipContent />} />
-          <ChartLegend content={<ChartLegendContent payload={undefined} />} />
+          <ChartLegend
+            content={<ChartLegendContent payload={undefined} />}
+            itemSorter={(item) =>
+              Object.keys(chartConfig).indexOf(String(item.dataKey))
+            }
+          />
           <Bar dataKey="debit" fill="var(--color-debit)" radius={4} />
           <Bar dataKey="credit" fill="var(--color-credit)" radius={4} />
         </BarChart>

@@ -2,6 +2,7 @@ import { useAccounts } from "@/hooks/use-accounts";
 import { useBudgets } from "@/hooks/use-budgets";
 import { useTransactions } from "@/hooks/use-transactions";
 import { DashboardItem } from "@/components/layout/dashboard/dashboard-item";
+import { formatBRL } from "@/lib/utils";
 
 export function DashboardCards() {
   const { data: accounts, isLoading: isLoadingAccounts } = useAccounts();
@@ -16,7 +17,7 @@ export function DashboardCards() {
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
       <DashboardItem
         title="Total de Saldo"
-        value={`R$ ${totalBalance.toFixed(2)}`}
+        value={formatBRL(totalBalance)}
         isLoading={isLoadingAccounts}
       />
       <DashboardItem

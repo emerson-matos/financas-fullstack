@@ -9,10 +9,10 @@ import {
   Edit,
   FileText,
   Tag,
-  Trash2Icon,
 } from "lucide-react";
 import { BackButton } from "@/components/back-button";
 import { CategoryBadge } from "@/components/category-badge";
+import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { Heading } from "@/components/heading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,16 +59,14 @@ export function TransactionDetails({
           title: "Transação excluída",
           description: "A transação foi excluída com sucesso.",
         });
-        router.push("/dashboard/transactions");
+        // replace: going "back" must not land on the deleted record.
+        router.replace("/dashboard/transactions");
       },
-      onError: (error: unknown) => {
-        const description =
-          error instanceof Error
-            ? error.message
-            : "Tente novamente em alguns instantes.";
+      onError: () => {
         toast({
-          title: "Erro ao excluir",
-          description,
+          title: "Erro ao excluir a transação",
+          description:
+            "Não foi possível excluir a transação. Tente novamente em alguns instantes.",
           variant: "destructive",
         });
       },
@@ -127,13 +125,12 @@ export function TransactionDetails({
                 <Edit className="size-4" />
                 Editar
               </Button>
-              <Button
-                variant="destructive"
-                onClick={handleDelete}
-                disabled={isDeleting}
-              >
-                <Trash2Icon className="size-4" /> Excluir
-              </Button>
+              <ConfirmDeleteDialog
+                title="Excluir transação?"
+                description="Esta transação será excluída permanentemente e o saldo da conta será recalculado. Esta ação não pode ser desfeita."
+                onConfirm={handleDelete}
+                isDeleting={isDeleting}
+              />
             </div>
           </Heading>
           <Separator />
@@ -203,7 +200,7 @@ export function TransactionDetails({
               <span className="font-medium">
                 {format(
                   new Date(transaction.transacted_at),
-                  "dd 'de' MMMM 'de' yyyy",
+                  "d 'de' MMMM 'de' yyyy, HH:mm",
                   {
                     locale: ptBR,
                   },

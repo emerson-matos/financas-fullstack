@@ -42,7 +42,7 @@ describe("useBreadcrumbs", () => {
     const { result } = renderHook(() => useBreadcrumbs());
 
     expect(result.current).toEqual([
-      { title: "Dashboard", link: "/dashboard/home" },
+      { title: "Painel", link: "/dashboard/home" },
       { title: "Contas", link: "/dashboard/accounts" },
     ]);
   });
@@ -53,9 +53,9 @@ describe("useBreadcrumbs", () => {
     const { result } = renderHook(() => useBreadcrumbs());
 
     expect(result.current).toEqual([
-      { title: "Dashboard", link: "/dashboard" },
-      { title: "Settings", link: "/dashboard/settings" },
-      { title: "Profile", link: "/dashboard/settings/profile" },
+      { title: "Painel", link: "/dashboard" },
+      { title: "Configurações", link: "/dashboard/settings" },
+      { title: "Perfil", link: "/dashboard/settings/profile" },
     ]);
   });
 
@@ -114,5 +114,19 @@ describe("useBreadcrumbs", () => {
       title: "Editar",
       link: "/dashboard/recurring/rt-1/edit",
     });
+  });
+
+  it.each([
+    ["/dashboard/budgets", ["Painel", "Orçamentos"]],
+    ["/dashboard/reports", ["Painel", "Relatórios"]],
+    ["/dashboard/accounts/new", ["Painel", "Contas", "Nova conta"]],
+    ["/dashboard/transactions/new", ["Painel", "Transações", "Nova transação"]],
+    ["/dashboard/recurring/new", ["Painel", "Recorrências", "Nova recorrência"]],
+  ])("shows Portuguese titles for %s", (pathname, titles) => {
+    vi.mocked(usePathname).mockReturnValue(pathname);
+
+    const { result } = renderHook(() => useBreadcrumbs());
+
+    expect(result.current.map((item) => item.title)).toEqual(titles);
   });
 });

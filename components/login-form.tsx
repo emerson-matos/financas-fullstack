@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { getAuthErrorMessage } from "@/lib/auth-errors";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { MailIcon } from "lucide-react";
@@ -38,7 +39,7 @@ export function LoginForm({
 
       if (error) throw error;
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Ocorreu um erro");
+      setError(getAuthErrorMessage(err));
       setIsLoading(false);
     }
   };
@@ -92,7 +93,7 @@ export function LoginForm({
           >
             <Link href={`/auth/login?emailLogin=true&redirectTo=${redirectTo}`}>
               <MailIcon className="mr-2 h-4 w-4" />
-              <span>Continuar com Email</span>
+              <span>Continuar com e-mail</span>
             </Link>
           </Button>
 

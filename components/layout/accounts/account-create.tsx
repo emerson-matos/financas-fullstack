@@ -92,14 +92,10 @@ export function AccountForm({
     }
   }, [defaultValues, form]);
 
+  // Don't reset here: the parent navigates away on success and keeps the
+  // user's input on failure so they can retry without retyping.
   const handleSubmit = (values: FormValues) => {
     onSubmit(values);
-    if (mode === "create") {
-      form.reset();
-      // Ensure default values are re-set if needed, or just standard reset
-      form.setValue("currency", "BRL");
-      form.setValue("initial_amount", 0);
-    }
   };
 
   const isEditMode = mode === "edit";

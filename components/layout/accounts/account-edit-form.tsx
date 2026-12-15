@@ -38,11 +38,11 @@ export function AccountEditForm({ accountId }: AccountEditFormProps) {
           title: "Conta atualizada",
           description: "As alterações foram salvas com sucesso.",
         });
-        router.push(`/dashboard/accounts/details/${accountId}`);
+        router.push(`/dashboard/accounts/${accountId}`);
       } catch (error) {
         console.error("Failed to update account:", error);
         toast({
-          title: "Erro ao atualizar",
+          title: "Erro ao atualizar a conta",
           description: "Não foi possível salvar as alterações.",
           variant: "destructive",
         });

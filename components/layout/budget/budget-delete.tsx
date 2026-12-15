@@ -24,15 +24,15 @@ export function BudgetDelete({ budgetId, onSuccess }: BudgetDeleteProps) {
     deleteBudgetMutation.mutate(budgetId, {
       onSuccess: () => {
         toast({
-          title: "Budget Deleted",
-          description: "Your budget has been deleted successfully.",
+          title: "Orçamento excluído",
+          description: "O orçamento foi excluído com sucesso.",
         });
         onSuccess?.();
       },
       onError: () => {
         toast({
-          title: "Error",
-          description: "Failed to delete budget. Please try again.",
+          title: "Erro ao excluir o orçamento",
+          description: "Não foi possível excluir o orçamento. Tente novamente.",
           variant: "destructive",
         });
       },
