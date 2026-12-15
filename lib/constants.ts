@@ -14,6 +14,14 @@ export const accountKinds = [
 
 export type AccountKind = (typeof accountKinds)[number]["value"];
 
+// Transaction kind labels (same wording as the transaction form and details)
+export const transactionKindLabels: Record<string, string> = {
+  DEBIT: "Débito",
+  CREDIT: "Crédito",
+  TRANSFER: "Transferência",
+  UNKNOWN: "Desconhecido",
+};
+
 // Currency options
 export const currencies = [
   { value: "BRL", label: "Real Brasileiro (BRL)" },
