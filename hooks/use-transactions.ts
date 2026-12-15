@@ -48,6 +48,8 @@ export const useCreateTransaction = () => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["chart-data"] });
       queryClient.invalidateQueries({ queryKey: ["reports"] });
+      // The Transações list and account pages read the timeline query.
+      queryClient.invalidateQueries({ queryKey: ["timeline"] });
     },
     onError: (error) => {
       console.error("Failed to create transaction:", error);
@@ -78,6 +80,8 @@ export const useUpdateTransaction = () => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["chart-data"] });
       queryClient.invalidateQueries({ queryKey: ["reports"] });
+      // The Transações list and account pages read the timeline query.
+      queryClient.invalidateQueries({ queryKey: ["timeline"] });
     },
     onError: (error) => {
       console.error("Failed to update transaction:", error);
@@ -101,6 +105,8 @@ export const useDeleteTransaction = () => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["chart-data"] });
       queryClient.invalidateQueries({ queryKey: ["reports"] });
+      // The Transações list and account pages read the timeline query.
+      queryClient.invalidateQueries({ queryKey: ["timeline"] });
     },
   });
 };
@@ -134,6 +140,8 @@ export const useBulkCreateTransactions = () => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["chart-data"] });
       queryClient.invalidateQueries({ queryKey: ["reports"] });
+      // The Transações list and account pages read the timeline query.
+      queryClient.invalidateQueries({ queryKey: ["timeline"] });
     },
   });
 };

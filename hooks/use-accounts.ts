@@ -41,6 +41,9 @@ export const useCreateAccount = () => {
       accountService.createAccount(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
+      // Creating an account adds its "Saldo Inicial" transaction; deleting or
+      // renaming one changes the Transações list too.
+      queryClient.invalidateQueries({ queryKey: ["timeline"] });
     },
   });
 };
@@ -53,6 +56,9 @@ export const useUpdateAccount = () => {
       accountService.updateAccount(id, data),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
+      // Creating an account adds its "Saldo Inicial" transaction; deleting or
+      // renaming one changes the Transações list too.
+      queryClient.invalidateQueries({ queryKey: ["timeline"] });
       queryClient.invalidateQueries({ queryKey: ["accounts", id] });
     },
   });
@@ -71,6 +77,8 @@ export const useDeleteAccount = () => {
         queryKey: ["accounts"],
         predicate: exceptQueryKey(detailKey),
       });
+      // The account's transactions leave the Transações list.
+      queryClient.invalidateQueries({ queryKey: ["timeline"] });
     },
   });
 };
