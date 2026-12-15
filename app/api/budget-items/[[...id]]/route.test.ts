@@ -150,3 +150,54 @@ describe("GET /api/budget-items (list)", () => {
     expect(calls).toContainEqual(["range", 10, 14]);
   });
 });
+
+describe("PUT /api/budget-items/:id", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  async function put(body: unknown) {
+    const { PUT } = await import("./route");
+    return PUT(
+      new NextRequest("http://localhost/api/budget-items/item-1", {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: ["item-1"] }) },
+    );
+  }
+
+  it("writes last_modified_by (a real column), never updated_by", async () => {
+    const { update } = await import("@/lib/supabase/queries");
+    vi.mocked(update).mockResolvedValue({ id: "item-1", amount: 50 } as never);
+
+    const res = await put({ amount: 50 });
+
+    expect(res.status).toBe(200);
+    const written = vi.mocked(update).mock.calls[0][2] as Record<
+      string,
+      unknown
+    >;
+    expect(written).toEqual({ amount: 50, last_modified_by: "user-1" });
+    expect(written).not.toHaveProperty("updated_by");
+  });
+
+  it("only lets the body set amount and category_id", async () => {
+    const { update } = await import("@/lib/supabase/queries");
+    vi.mocked(update).mockResolvedValue({ id: "item-1" } as never);
+
+    await put({
+      amount: 10,
+      category_id: "c-2",
+      budget_id: "someone-elses-budget",
+      created_by: "attacker",
+      id: "other-id",
+    });
+
+    expect(vi.mocked(update)).toHaveBeenCalledWith("budget_items", "item-1", {
+      amount: 10,
+      category_id: "c-2",
+      last_modified_by: "user-1",
+    });
+  });
+});

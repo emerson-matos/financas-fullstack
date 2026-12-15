@@ -130,9 +130,17 @@ export async function PUT(
     }
 
     const body = await request.json();
+
+    // Only amount and category are editable on an item. Never spread the
+    // body: it would let a client write any column (budget_id, created_by…).
+    const updateData: Record<string, unknown> = {};
+    for (const field of ["amount", "category_id"] as const) {
+      if (body?.[field] !== undefined) updateData[field] = body[field];
+    }
+
     const data = await update("budget_items", id, {
-      ...body,
-      updated_by: userId,
+      ...updateData,
+      last_modified_by: userId,
     });
 
     return createSuccessResponse(data);
