@@ -36,6 +36,7 @@ import type {
   ImportResult,
   ParsedTransaction,
 } from "@/lib/types";
+import { transactionKindLabels } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { parseDateOnly } from "@/lib/date-only";
 import { validateFile } from "@/lib/file-validation";
@@ -200,7 +201,11 @@ export function ReviewTable({
       DEBIT: "destructive",
       TRANSFER: "secondary",
     };
-    return <Badge variant={variants[kind] || "secondary"}>{kind}</Badge>;
+    return (
+      <Badge variant={variants[kind] || "secondary"}>
+        {transactionKindLabels[kind] ?? kind}
+      </Badge>
+    );
   };
 
   return (

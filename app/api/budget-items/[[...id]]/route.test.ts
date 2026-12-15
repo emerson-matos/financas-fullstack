@@ -94,19 +94,27 @@ describe("GET /api/budget-items (list)", () => {
     vi.clearAllMocks();
   });
 
-  it("returns 200 with a page of items", async () => {
+  it("returns 200 with a page of items in the shared {content, page} shape", async () => {
     const res = await list();
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.data).toMatchObject({
-      content: [{ id: "item-1" }],
-      totalElements: 1,
-      totalPages: 1,
-      currentPage: 0,
-      pageSize: 20,
-      hasNext: false,
-      hasPrevious: false,
+    // Same shape as /api/budgets and /api/transactions.
+    expect(body.data).toEqual({
+      content: [expect.objectContaining({ id: "item-1" })],
+      page: { size: 20, total_elements: 1, total_pages: 1, number: 0 },
+    });
+  });
+
+  it("reports the requested page in the page info", async () => {
+    const res = await list("?page=2&size=5");
+
+    const body = await res.json();
+    expect(body.data.page).toEqual({
+      size: 5,
+      total_elements: 1,
+      total_pages: 1,
+      number: 2,
     });
   });
 
@@ -148,5 +156,56 @@ describe("GET /api/budget-items (list)", () => {
     await list("?page=2&size=5");
 
     expect(calls).toContainEqual(["range", 10, 14]);
+  });
+});
+
+describe("PUT /api/budget-items/:id", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  async function put(body: unknown) {
+    const { PUT } = await import("./route");
+    return PUT(
+      new NextRequest("http://localhost/api/budget-items/item-1", {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: ["item-1"] }) },
+    );
+  }
+
+  it("writes last_modified_by (a real column), never updated_by", async () => {
+    const { update } = await import("@/lib/supabase/queries");
+    vi.mocked(update).mockResolvedValue({ id: "item-1", amount: 50 } as never);
+
+    const res = await put({ amount: 50 });
+
+    expect(res.status).toBe(200);
+    const written = vi.mocked(update).mock.calls[0][2] as Record<
+      string,
+      unknown
+    >;
+    expect(written).toEqual({ amount: 50, last_modified_by: "user-1" });
+    expect(written).not.toHaveProperty("updated_by");
+  });
+
+  it("only lets the body set amount and category_id", async () => {
+    const { update } = await import("@/lib/supabase/queries");
+    vi.mocked(update).mockResolvedValue({ id: "item-1" } as never);
+
+    await put({
+      amount: 10,
+      category_id: "c-2",
+      budget_id: "someone-elses-budget",
+      created_by: "attacker",
+      id: "other-id",
+    });
+
+    expect(vi.mocked(update)).toHaveBeenCalledWith("budget_items", "item-1", {
+      amount: 10,
+      category_id: "c-2",
+      last_modified_by: "user-1",
+    });
   });
 });

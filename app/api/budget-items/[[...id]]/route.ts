@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
+import {
+  createErrorResponse,
+  createPagedContent,
+  createSuccessResponse,
+} from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { BadRequestAlertException, NotFoundException } from "@/lib/api/errors";
 import { findById, create, update, deleteById } from "@/lib/supabase/queries";
@@ -70,19 +74,8 @@ export async function GET(
 
     if (error) throw error;
 
-    const totalElements = count ?? 0;
-    const totalPages = Math.ceil(totalElements / size);
-
-    // Same page shape paginate() returned before.
-    return createSuccessResponse({
-      content: data ?? [],
-      totalElements,
-      totalPages,
-      currentPage: page,
-      pageSize: size,
-      hasNext: page < totalPages - 1,
-      hasPrevious: page > 0,
-    });
+    // Same { content, page } shape as /api/budgets and /api/transactions.
+    return createSuccessResponse(createPagedContent(data, count, page, size));
   } catch (error) {
     return createErrorResponse(error);
   }
@@ -130,9 +123,17 @@ export async function PUT(
     }
 
     const body = await request.json();
+
+    // Only amount and category are editable on an item. Never spread the
+    // body: it would let a client write any column (budget_id, created_by…).
+    const updateData: Record<string, unknown> = {};
+    for (const field of ["amount", "category_id"] as const) {
+      if (body?.[field] !== undefined) updateData[field] = body[field];
+    }
+
     const data = await update("budget_items", id, {
-      ...body,
-      updated_by: userId,
+      ...updateData,
+      last_modified_by: userId,
     });
 
     return createSuccessResponse(data);

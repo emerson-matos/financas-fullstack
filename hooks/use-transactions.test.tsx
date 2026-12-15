@@ -304,6 +304,72 @@ describe("useDeleteTransaction", () => {
       "tx-1",
     );
   });
+
+  it("does not refetch the deleted transaction while its detail page is still mounted", async () => {
+    vi.mocked(transactionService.getTransaction).mockResolvedValue({
+      id: "tx-1",
+    } as never);
+    vi.mocked(transactionService.getTransactions).mockResolvedValue({
+      content: [],
+      page: { size: 20, total_elements: 0, total_pages: 0, number: 0 },
+    } as never);
+    vi.mocked(transactionService.deleteTransaction).mockResolvedValueOnce(
+      undefined,
+    );
+
+    // The detail page renders the record and the delete button together,
+    // and only navigates away after the mutation settles.
+    const { result, rerender } = renderHook(
+      () => ({
+        detail: useTransaction("tx-1"),
+        list: useTransactions(),
+        remove: useDeleteTransaction(),
+      }),
+      { wrapper: createWrapper() },
+    );
+    await waitFor(() => expect(result.current.detail.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+    expect(transactionService.getTransaction).toHaveBeenCalledTimes(1);
+    expect(transactionService.getTransactions).toHaveBeenCalledTimes(1);
+
+    result.current.remove.mutate("tx-1");
+    await waitFor(() => expect(result.current.remove.isSuccess).toBe(true));
+    rerender();
+
+    // The list is refreshed, the deleted record is not (it would 404).
+    await waitFor(() =>
+      expect(transactionService.getTransactions).toHaveBeenCalledTimes(2),
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    expect(transactionService.getTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the deleted transaction from the cache once nobody observes it", async () => {
+    vi.mocked(transactionService.getTransaction).mockResolvedValue({
+      id: "tx-1",
+    } as never);
+    vi.mocked(transactionService.deleteTransaction).mockResolvedValueOnce(
+      undefined,
+    );
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const detail = renderHook(() => useTransaction("tx-1"), { wrapper });
+    await waitFor(() => expect(detail.result.current.isSuccess).toBe(true));
+    const { result } = renderHook(() => useDeleteTransaction(), { wrapper });
+
+    result.current.mutate("tx-1");
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(queryClient.getQueryData(["transactions", "tx-1"])).toBeDefined();
+
+    // Navigating away unmounts the detail page.
+    detail.unmount();
+    expect(queryClient.getQueryData(["transactions", "tx-1"])).toBeUndefined();
+  });
 });
 
 describe("useRecentTransactions", () => {

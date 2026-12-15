@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import {
+  exceptQueryKey,
+  forgetDeletedQuery,
+} from "@/lib/forget-deleted-query";
 import { transactionService } from "@/lib/services/transactions";
 import type {
   CreateTransactionRequest,
@@ -88,8 +92,12 @@ export const useDeleteTransaction = () => {
     mutationFn: (id: string) => transactionService.deleteTransaction(id),
     onSuccess: (_, id) => {
       // Drop the deleted record instead of refetching it (it would 404).
-      queryClient.removeQueries({ queryKey: ["transactions", id], exact: true });
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      const detailKey = ["transactions", id];
+      forgetDeletedQuery(queryClient, detailKey);
+      queryClient.invalidateQueries({
+        queryKey: ["transactions"],
+        predicate: exceptQueryKey(detailKey),
+      });
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["chart-data"] });
       queryClient.invalidateQueries({ queryKey: ["reports"] });

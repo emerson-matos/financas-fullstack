@@ -25,6 +25,28 @@ describe("ReviewTable", () => {
     expect(screen.queryByText("30/11/2026")).toBeNull();
   });
 
+  it("labels the kind in Portuguese, not DEBIT/CREDIT", () => {
+    const base = {
+      accountId: "acc-1",
+      amount: 10,
+      transactedAt: "2026-12-01T00:00:00-03:00",
+      currency: "BRL",
+    };
+    render(
+      <ReviewTable
+        transactions={[
+          { ...base, description: "Compra", amount: -10, kind: "DEBIT" },
+          { ...base, description: "Salário", kind: "CREDIT" },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Débito")).toBeTruthy();
+    expect(screen.getByText("Crédito")).toBeTruthy();
+    expect(screen.queryByText("DEBIT")).toBeNull();
+    expect(screen.queryByText("CREDIT")).toBeNull();
+  });
+
   it("marks rows already imported as duplicates", () => {
     const row = {
       accountId: "acc-1",
