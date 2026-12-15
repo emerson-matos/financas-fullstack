@@ -505,3 +505,53 @@ describe("useParseFileImport", () => {
     expect(transactionService.parseFileImport).toHaveBeenCalled();
   });
 });
+describe("transaction mutations refresh the Transações list", () => {
+  // The Transações list and account pages read ["timeline"]; it went stale
+  // because only ["transactions"] was invalidated.
+  const setup = () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const Wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    return { invalidate, wrapper: Wrapper };
+  };
+  const refreshedTimeline = (invalidate: ReturnType<typeof setup>["invalidate"]) =>
+    invalidate.mock.calls.some(([filters]) => filters?.queryKey?.[0] === "timeline");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("on create", async () => {
+    vi.mocked(transactionService.createTransaction).mockResolvedValueOnce(transaction);
+    const { invalidate, wrapper } = setup();
+    const { result } = renderHook(() => useCreateTransaction(), { wrapper });
+    result.current.mutate({
+      name: "N", description: "D", amount: 1, kind: "DEBIT",
+      transactedAt: "2024-01-01", currency: "BRL", accountId: "acc-1",
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(refreshedTimeline(invalidate)).toBe(true);
+  });
+
+  it("on update", async () => {
+    vi.mocked(transactionService.updateTransaction).mockResolvedValueOnce(transaction);
+    const { invalidate, wrapper } = setup();
+    const { result } = renderHook(() => useUpdateTransaction(), { wrapper });
+    result.current.mutate({ id: "tx-1", data: { name: "U" } as UpdateTransactionRequest });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(refreshedTimeline(invalidate)).toBe(true);
+  });
+
+  it("on delete", async () => {
+    vi.mocked(transactionService.deleteTransaction).mockResolvedValueOnce(undefined);
+    const { invalidate, wrapper } = setup();
+    const { result } = renderHook(() => useDeleteTransaction(), { wrapper });
+    result.current.mutate("tx-1");
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(refreshedTimeline(invalidate)).toBe(true);
+  });
+});
