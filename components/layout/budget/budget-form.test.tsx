@@ -85,4 +85,30 @@ describe("BudgetForm", () => {
       }),
     ).toBeInTheDocument();
   });
+
+  it("closes the end-date picker and keeps the date when the selected day is clicked again", async () => {
+    render(<BudgetForm open onOpenChange={vi.fn()} />);
+
+    const endDate = addMonths(new Date(), 1);
+    const trigger = screen.getByRole("button", {
+      name: format(endDate, "PPP", { locale: ptBR }),
+    });
+    fireEvent.click(trigger);
+
+    const grid = await screen.findByRole("grid");
+    fireEvent.click(
+      within(grid).getByRole("button", {
+        name: new RegExp(format(endDate, "d 'de' MMMM 'de' yyyy", { locale: ptBR })),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("grid")).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByRole("button", {
+        name: format(endDate, "PPP", { locale: ptBR }),
+      }),
+    ).toBeInTheDocument();
+  });
 });
