@@ -99,7 +99,8 @@ export function BudgetForm({
 
   // No `= []` default: that would be a new array on every render while
   // categories load, re-running the reset effect below in a loop.
-  const { data: categoriesData } = useCategories();
+  const { data: categoriesData, isLoading: isLoadingCategories } =
+    useCategories();
   const categories = categoriesData ?? NO_CATEGORIES;
   const { data: budget, isLoading: isLoadingBudget } = useBudget(
     budgetId ?? "",
@@ -276,6 +277,7 @@ export function BudgetForm({
                   index={index}
                   control={control}
                   categories={categories}
+                  isLoadingCategories={isLoadingCategories}
                   canRemove={fields.length > 1}
                   onRemove={() => remove(index)}
                 />
@@ -400,15 +402,24 @@ function BudgetItemRow({
   index,
   control,
   categories,
+  isLoadingCategories,
   onRemove,
   canRemove,
 }: {
   index: number;
   control: Control<BudgetFormValues>;
   categories: Category[];
+  isLoadingCategories: boolean;
   onRemove: () => void;
   canRemove: boolean;
 }) {
+  const hasNoCategories = !isLoadingCategories && categories.length === 0;
+  const placeholder = isLoadingCategories
+    ? "Carregando categorias..."
+    : hasNoCategories
+      ? "Nenhuma categoria cadastrada"
+      : "Selecione uma categoria";
+
   return (
     <div className="flex items-end gap-4 rounded-lg border p-4">
       <Controller
@@ -417,9 +428,13 @@ function BudgetItemRow({
         render={({ field, fieldState }) => (
           <Field className="flex-1" data-invalid={fieldState.invalid}>
             <FieldLabel>Categoria</FieldLabel>
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione uma categoria" />
+            <Select
+              value={field.value}
+              onValueChange={field.onChange}
+              disabled={isLoadingCategories || hasNoCategories}
+            >
+              <SelectTrigger aria-busy={isLoadingCategories || undefined}>
+                <SelectValue placeholder={placeholder} />
               </SelectTrigger>
               <SelectContent>
                 {categories.map((c) => (
