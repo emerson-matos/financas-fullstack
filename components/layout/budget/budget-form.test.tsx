@@ -21,7 +21,7 @@ const budget: Budget = {
 // Hook results must be referentially stable across renders, like React Query's,
 // or the form's reset effect re-runs on every render.
 const budgetQuery = { data: budget, isLoading: false };
-const categoriesQuery = { data: [] };
+const categoriesQuery: { data: unknown[] | undefined } = { data: [] };
 const mutation = { mutateAsync: vi.fn() };
 const toastApi = { toast: vi.fn() };
 
@@ -40,6 +40,23 @@ vi.mock("@/hooks/use-toast", () => ({
 }));
 
 describe("BudgetForm", () => {
+  it("opens in create mode while categories are still loading", async () => {
+    // React Query returns `data: undefined` until the first fetch resolves.
+    // Clicking "Criar Orçamento" that early used to loop the reset effect
+    // (React error #185, maximum update depth exceeded).
+    categoriesQuery.data = undefined;
+    try {
+      render(<BudgetForm open onOpenChange={vi.fn()} />);
+      expect(
+        await screen.findByRole("button", {
+          name: format(addMonths(new Date(), 1), "PPP", { locale: ptBR }),
+        }),
+      ).toBeInTheDocument();
+    } finally {
+      categoriesQuery.data = [];
+    }
+  });
+
   it("pre-fills DATE columns on their calendar day regardless of timezone", async () => {
     render(
       <BudgetForm open onOpenChange={vi.fn()} budgetId={budget.id} />,
