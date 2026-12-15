@@ -17,7 +17,7 @@ import { useBudgets } from "@/hooks/use-budgets";
 import { parseDateOnly } from "@/lib/date-only";
 import type { Budget, BudgetItem } from "@/lib/types";
 import { BudgetDelete } from "@/components/layout/budget/budget-delete";
-import { cn, formatBRL } from "@/lib/utils";
+import { cn, formatBRL, formatPercent } from "@/lib/utils";
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -99,7 +99,7 @@ export function BudgetDetails(item: BudgetItem) {
           isOverBudget ? "text-destructive" : "text-accent",
         )}
       >
-        {percentage.toFixed(1)}% utilizado do orçamento
+        {formatPercent(percentage)} utilizado do orçamento
       </p>
     </div>
   );

@@ -23,11 +23,37 @@ export const formatCurrency = (value: number, currency: string = "BRL") => {
     });
     currencyFormatters.set(code, formatter);
   }
-  return formatter.format(value);
+  return formatter.format(withoutNegativeZero(value, formatter));
 };
 
 /** Formats an amount in Brazilian reais: `formatBRL(1200)` → "R$ 1.200,00". */
 export const formatBRL = (value: number) => formatCurrency(value, "BRL");
+
+const percentFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "percent",
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+/**
+ * Formats a percentage given on a 0–100 scale in pt-BR:
+ * `formatPercent(42.15)` → "42,2%" (never "42.2%" from `toFixed`).
+ */
+export const formatPercent = (value: number) =>
+  percentFormatter.format(withoutNegativeZero(value / 100, percentFormatter));
+
+/**
+ * Rounds to the digits the formatter shows and turns -0 into 0, so amounts
+ * like `-(0)` or -0.001 render as "R$ 0,00" instead of "-R$ 0,00".
+ * (`signDisplay: "negative"` does this natively but throws in older Safari.)
+ */
+function withoutNegativeZero(value: number, formatter: Intl.NumberFormat) {
+  if (!Number.isFinite(value)) return value;
+  const { maximumFractionDigits = 2, style } = formatter.resolvedOptions();
+  const digits = maximumFractionDigits + (style === "percent" ? 2 : 0);
+  // Intl rounds half away from zero, so round the magnitude the same way.
+  return Math.round(Math.abs(value) * 10 ** digits) === 0 ? 0 : value;
+}
 
 // This check can be removed, it is just for tutorial purposes
 export const hasEnvVars =

@@ -1,7 +1,7 @@
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTransactionsForChart } from "@/hooks/use-transactions";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatPercent } from "@/lib/utils";
 export function SavingsRateReport() {
   const {
     data: transactions,
@@ -34,7 +34,7 @@ export function SavingsRateReport() {
             Taxa de Economia
           </span>
           <span className="text-sm sm:text-base font-bold text-primary">
-            {savingsRate.toFixed(1)}%
+            {formatPercent(savingsRate)}
           </span>
         </div>
         <Progress value={savingsRate} className="h-2 sm:h-3" />

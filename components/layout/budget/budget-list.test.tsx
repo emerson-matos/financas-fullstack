@@ -68,4 +68,60 @@ describe("BudgetList", () => {
     expect(screen.getByText("R$ 359,88 / R$ 1.200,00")).toBeInTheDocument();
     expect(screen.queryByText(/^\$/)).not.toBeInTheDocument();
   });
+
+  it("shows nothing spent as R$ 0,00 and 0,0% (no negative zero, comma decimal)", () => {
+    mockUseBudgets.mockReturnValue({
+      data: [
+        {
+          ...budget,
+          budget_items: [
+            {
+              id: "item-1",
+              amount: 500,
+              spent: 0,
+              category: { id: "cat-1", name: "Lazer" },
+            },
+          ],
+        },
+      ],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    render(<BudgetList />);
+
+    expect(screen.getByText("R$ 0,00 / R$ 500,00")).toBeInTheDocument();
+    expect(
+      screen.getByText("0,0% utilizado do orçamento"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/-R\$/)).not.toBeInTheDocument();
+  });
+
+  it("formats the used percentage in pt-BR", () => {
+    mockUseBudgets.mockReturnValue({
+      data: [
+        {
+          ...budget,
+          budget_items: [
+            {
+              id: "item-1",
+              amount: 1200,
+              spent: -359.88,
+              category: { id: "cat-1", name: "Mercado" },
+            },
+          ],
+        },
+      ],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    render(<BudgetList />);
+
+    expect(
+      screen.getByText("30,0% utilizado do orçamento"),
+    ).toBeInTheDocument();
+  });
 });
