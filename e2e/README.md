@@ -89,6 +89,15 @@ Logging out signs out *globally*, which revokes every session of the account,
 including the one saved by the setup project. That's why `auth.spec.ts` runs in
 its own project after all the others.
 
+## Previews share the production database
+
+Vercel previews use the production Supabase project, and migrations only run when their PR merges into `main`.
+
+- **What breaks:** a PR that adds a migration *and* code that needs it runs the new code against the old schema on its preview. e2e will likely fail there even when the change is correct.
+- **How to avoid it:** split such changes into a migration-only PR, merged first, then the code PR. See "Migrations" in `AGENTS.md`.
+- **If a PR must mix both:** expect the red check, confirm it's the schema mismatch, and re-run e2e after `main` deploys.
+- **Required checks:** keep this workflow non-required while previews share the production database. A per-PR database (Supabase Branching, paid) would remove the mismatch.
+
 ## One-time setup (repository owner)
 
 The workflow fails until this is done.
