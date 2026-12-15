@@ -133,6 +133,12 @@ const mutation = useMutation({
   - Never rename, delete, or modify a migration file after it has been committed.
   - Once a migration is pushed to any database, its version is recorded in `schema_migrations`. Removing or renaming the file orphans that record and breaks `db push`.
   - To fix a migration, add a new migration that corrects it.
+- **Ship schema changes and the code that needs them in separate PRs (expand/contract).** Vercel previews and the e2e suite run against the production database, and a migration is only applied when its PR merges into `main`.
+  1. **Expand:** a PR with only the migration, written so the code already on `main` keeps working. Add nullable columns or columns with defaults, new tables, new functions, and widen constraints. The PR's "Migrate DB" dry run shows what it will apply. After the merge, the migration runs on production.
+  2. **Use:** a second PR with the code that relies on the new schema. Its preview now runs against a database that already has the change, so e2e can pass.
+  3. **Contract, if needed:** once no deployed code uses the old shape, a last migration PR drops old columns or tightens constraints.
+  - Never rename or drop something the deployed code still uses in the same PR as the code change.
+  - A PR that has to mix both will likely fail e2e on its preview. Say so in the PR description, check that the failure is the expected one, and re-run e2e after `main` deploys.
 
 ## 6. Security & Secrets
 - Never expose Supabase service keys on the client.
