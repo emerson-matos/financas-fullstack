@@ -2,6 +2,8 @@
 
 This document guides coding agents in maintaining consistency, quality, and security across the project. Keep it handy.
 
+> `CLAUDE.md` is a symlink to this file, so Claude Code and other agents read the same instructions. Edit `AGENTS.md`.
+
 ## 1. Core Commands
 
 ```
@@ -112,7 +114,8 @@ const mutation = useMutation({
 
 ## 4. Testing
 - Vitest + React‑Testing‑Library.
-- Keep tests in same folder with `.test.ts` suffix.
+- Test files use the `.test.ts(x)` suffix and live **in the same directory as the file under test**, never inside `__tests__/` folders.
+- Use `vi.mock` for mocks. See the existing tests in `app/api/groups/` for patterns.
 - Use `renderHook` or `render` with `queryClientProvider` for React‑Query.
 - Test files *may* use relative imports.
 - **Exception: end-to-end tests** (Playwright, `*.spec.ts`) live in `e2e/`, not next to the source, and run against a deployed app with `pnpm test:e2e`. Vitest ignores `e2e/**`. They use one dedicated test account on the production Supabase project, so every record they create carries the run prefix (`uniqueName()`) and is deleted by the test and the cleanup teardown. See `e2e/README.md`.
@@ -121,7 +124,15 @@ const mutation = useMutation({
 - Client‑side: `@/lib/supabase/client`.
 - Server‑side: `@/lib/supabase/server`.
 - Generate types with `pnpm supabase:types`.
-- Enforce Row Level Security.
+- Enforce Row Level Security (see section 6).
+- **Views** must be created `WITH (security_invoker = on)`, so RLS applies with the querying user's role. Without it a view runs as its owner (`postgres`) and bypasses RLS entirely.
+
+### Migrations
+- **Always create migrations with the Supabase CLI, never by hand:** `supabase migration new <name>` (e.g. `supabase migration new fix_accounts_rls`). This guarantees a unique timestamp and prevents duplicate-version conflicts.
+- Migration files are **append-only and immutable** once committed:
+  - Never rename, delete, or modify a migration file after it has been committed.
+  - Once a migration is pushed to any database, its version is recorded in `schema_migrations`. Removing or renaming the file orphans that record and breaks `db push`.
+  - To fix a migration, add a new migration that corrects it.
 
 ## 6. Security & Secrets
 - Never expose Supabase service keys on the client.
@@ -129,6 +140,18 @@ const mutation = useMutation({
 - Validate all inputs with Zod.
 - Sanitize any user‑generated content before rendering.
 - **User ownership in mutations**: When creating records that belong to a user, always include `user_id: userId` explicitly in the payload — never depend solely on `created_by` for data isolation. RLS policies filter by `user_id`, not `created_by`. A missing `user_id` (NULL) can make a record visible to all authenticated users.
+
+```ts
+// CORRECT
+const record = await create("table_name", {
+  ...body,
+  user_id: userId, // always explicit
+  created_by: userId,
+});
+
+// WRONG: user_id stays NULL, RLS may expose the record to all users
+const record = await create("table_name", { ...body, created_by: userId });
+```
 - **RLS SELECT policies**: Every table with per-user data must restrict SELECT to `user_id = auth.uid()` (or members of shared groups). Never use `USING (TRUE)` on tables with personal data.
 
 ## 7. Common Gotchas
