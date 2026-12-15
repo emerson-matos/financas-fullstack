@@ -45,7 +45,22 @@ jobs:
         with:
           version: 3.6.0
 
+      # Pull requests: dry run through a read-only database role. No access
+      # token, no admin password: the PR job can only read the migration
+      # history. SUPABASE_DRYRUN_DB_URL is a session-pooler URL for the
+      # `ci_dryrun` role (default_transaction_read_only = on), stored in the
+      # supabase-dryrun environment.
+      - name: Dry run (read-only role)
+        if: github.event_name == 'pull_request'
+        run: |
+          supabase migration list --remote="$DB_URL"
+          supabase db push --remote="$DB_URL" --dry-run --yes
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DRYRUN_DB_URL }}
+
+      # Push to main and manual runs: link with the production credentials.
       - name: Link project (force IPv4)
+        if: github.event_name != 'pull_request'
         run: supabase link --project-ref $SUPABASE_PROJECT_ID
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -53,6 +68,7 @@ jobs:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
 
       - name: Show remote migration status
+        if: github.event_name != 'pull_request'
         run: supabase migration list --remote
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -60,10 +76,11 @@ jobs:
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
 
       - name: Push migrations
+        if: github.event_name != 'pull_request'
         # v3: `--remote` (bare) targets the linked project / SUPABASE_PROJECT_ID;
         # `--yes` is required for non-interactive hosted mutations.
-        # Only a push to main applies. PRs always dry-run; manual runs dry-run
-        # unless the box is unticked.
+        # Only a push to main applies; manual runs dry-run unless the box is
+        # unticked. (PRs never reach this step; see the read-only dry run above.)
         run: |
           # Fail safe: anything other than an explicit "false" is a dry run.
           if [ "$DRY_RUN" = "false" ]; then
@@ -72,7 +89,7 @@ jobs:
             supabase db push --remote --yes --dry-run
           fi
         env:
-          DRY_RUN: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
