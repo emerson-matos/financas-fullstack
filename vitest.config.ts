@@ -23,6 +23,8 @@ export default defineConfig({
       "node_modules",
       ".direnv/**",
       "**/.{idea,git,cache,output,temp}/**",
+      // Playwright end-to-end specs: run with `pnpm test:e2e`, not vitest.
+      "e2e/**",
     ],
     coverage: {
       provider: "v8",

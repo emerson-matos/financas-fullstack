@@ -13,6 +13,11 @@
 # testing
 /coverage
 
+# playwright (e2e/): reports, traces and the logged-in session state
+/playwright-report/
+/test-results/
+/e2e/.auth/
+
 # next.js
 /.next/
 /out/
