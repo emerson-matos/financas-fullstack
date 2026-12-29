@@ -230,15 +230,17 @@ test("an account created without a type is listed in Contas", async ({
   }
 });
 
-// Regression: a name already used by another account or card failed with a
-// generic "try again" toast; it now shows the reason under the name field.
+// Regression: a name already used by another account of the same type failed
+// with a generic "try again" toast; it now shows the reason under the name
+// field. Same type on purpose: once institutions land, a card and a checking
+// account may share a name.
 test("a duplicate account name shows the reason under the field", async ({
   page,
   request,
 }) => {
   const name = uniqueName("Conta repetida");
   const created = await request.post("/api/accounts", {
-    data: { identification: name, currency: "BRL", kind: "CREDIT_CARD" },
+    data: { identification: name, currency: "BRL", kind: "CHECKING" },
   });
   expect(created.status()).toBe(201);
   const id: string = (await created.json()).data.id;
