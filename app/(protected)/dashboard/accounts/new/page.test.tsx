@@ -41,10 +41,11 @@ const banks = vi.hoisted(() => {
     list,
     refetch: vi.fn(),
     // Replaced per test for the loading and failure states.
-    state: { data: list, isLoading: false, isError: false } as {
+    state: { data: list, isLoading: false, isError: false, isFetching: false } as {
       data?: typeof list;
       isLoading: boolean;
       isError: boolean;
+      isFetching: boolean;
     },
   };
 });
@@ -78,7 +79,8 @@ async function fillAndSubmit(
 describe("CreateAccountPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    banks.state = { data: banks.list, isLoading: false, isError: false };
+    mockMutateAsync.mockReset();
+    banks.state = { data: banks.list, isLoading: false, isError: false, isFetching: false };
   });
 
   it("shows a success toast and opens the new account", async () => {
@@ -272,7 +274,7 @@ describe("CreateAccountPage", () => {
   });
 
   it("says the banks are loading", () => {
-    banks.state = { data: undefined, isLoading: true, isError: false };
+    banks.state = { data: undefined, isLoading: true, isError: false, isFetching: true };
     render(<CreateAccountPage />);
 
     expect(screen.getByText("Carregando bancos...")).toBeTruthy();
@@ -284,7 +286,7 @@ describe("CreateAccountPage", () => {
 
   it("says when the banks can't be loaded and lets the user retry", async () => {
     const user = userEvent.setup();
-    banks.state = { data: undefined, isLoading: false, isError: true };
+    banks.state = { data: undefined, isLoading: false, isError: true, isFetching: false };
     render(<CreateAccountPage />);
 
     expect(
@@ -299,5 +301,13 @@ describe("CreateAccountPage", () => {
     expect(banks.refetch).toHaveBeenCalled();
     // Retrying doesn't submit the form.
     expect(mockMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("shows the retry as loading while it runs", () => {
+    banks.state = { data: undefined, isLoading: false, isError: true, isFetching: true };
+    render(<CreateAccountPage />);
+
+    expect(screen.getByText("Carregando bancos...")).toBeTruthy();
+    expect(screen.queryByText(/Não consegui carregar/)).toBeNull();
   });
 });

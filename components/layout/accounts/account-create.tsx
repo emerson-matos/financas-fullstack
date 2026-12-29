@@ -144,9 +144,13 @@ export function AccountForm({
   const {
     data: institutions,
     isLoading: banksLoading,
-    isError: banksFailed,
+    isError: banksError,
+    isFetching: banksFetching,
     refetch: refetchBanks,
   } = useInstitutions();
+  // A retry after a failure counts as loading, so the click shows something.
+  const banksFailed = banksError && !banksFetching;
+  const banksPending = banksLoading || (banksError && banksFetching);
   // Existing accounts, so the suggestion doesn't propose a name already in use.
   const accounts = useAccounts()?.data;
 
@@ -234,7 +238,7 @@ export function AccountForm({
                   // Without the list, a saved bank would show as an empty
                   // box; keep it as it is until the list is back.
                   disabled={
-                    banksLoading || (banksFailed && field.value != null)
+                    banksPending || (banksFailed && field.value != null)
                   }
                 >
                   <SelectTrigger
@@ -245,6 +249,11 @@ export function AccountForm({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NO_BANK}>Sem banco</SelectItem>
+                    {field.value != null &&
+                      !institutions?.some((i) => i.id === field.value) && (
+                        // A saved bank while the list is missing.
+                        <SelectItem value={field.value}>Banco salvo</SelectItem>
+                      )}
                     {institutions?.map((institution) => (
                       <SelectItem key={institution.id} value={institution.id}>
                         {institutionLabel(institution)}
@@ -252,7 +261,7 @@ export function AccountForm({
                     ))}
                   </SelectContent>
                 </Select>
-                {banksLoading ? (
+                {banksPending ? (
                   <FieldDescription>Carregando bancos...</FieldDescription>
                 ) : banksFailed ? (
                   <FieldDescription className="text-destructive">
