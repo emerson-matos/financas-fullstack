@@ -1,9 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import {
-  exceptQueryKey,
-  forgetDeletedQuery,
-} from "@/lib/forget-deleted-query";
+import { exceptQueryKey, forgetDeletedQuery } from "@/lib/forget-deleted-query";
 import { transactionService } from "@/lib/services/transactions";
 import type {
   CreateTransactionRequest,
@@ -150,6 +147,18 @@ export const useParseFileImport = () => {
   return useMutation({
     mutationFn: (request: ImportRequest) =>
       transactionService.parseFileImport(request),
+  });
+};
+
+export const useRememberOfxAccount = () => {
+  return useMutation({
+    mutationFn: ({
+      accountId,
+      accountRef,
+    }: {
+      accountId: string;
+      accountRef: string;
+    }) => transactionService.rememberOfxAccount(accountId, accountRef),
   });
 };
 

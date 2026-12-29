@@ -490,7 +490,36 @@ export interface ImportRequest {
   fileContent: string;
   fileName: string;
   fileFormat: "csv" | "ofx";
-  accountId: string;
+  /** Omit to let the server pick the account from the statement. */
+  accountId?: string;
+}
+
+/** A bank account statement, or a credit card bill. */
+export type OfxStatementType = "BANK" | "CREDIT_CARD";
+
+/**
+ * How the import picked the account: `remembered` (linked to this statement
+ * before), `single` (the only account that fits), `several` (the user picks
+ * among candidates), `none` (no fit; the user picks any account), or `chosen`
+ * (the request named the account).
+ */
+export type OfxMatchReason =
+  "remembered" | "single" | "several" | "none" | "chosen";
+
+export interface OfxDetection {
+  statement: OfxStatementType;
+  /** 3-digit bank code read from the file, or null. */
+  bank_code: string | null;
+  /**
+   * Hash that links this statement to an account (never the account number).
+   * Null when the file has no account number.
+   */
+  account_ref: string | null;
+  match: {
+    reason: OfxMatchReason;
+    account_id: string | null;
+    candidate_ids: string[];
+  };
 }
 
 export interface ParsedTransaction {
@@ -516,6 +545,8 @@ export interface ImportResult {
   transactions: Array<ParsedTransaction>;
   statistics: ImportStatistics;
   errors: Array<string>;
+  /** Present for OFX files the server could read. */
+  detection?: OfxDetection;
 }
 
 export interface BulkImportResult {

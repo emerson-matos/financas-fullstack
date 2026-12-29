@@ -4,6 +4,7 @@
  * RLS-scoped client can see. `upsert(..., { onConflict: "account_id,fit_id",
  * ignoreDuplicates: true })` mimics ON CONFLICT DO NOTHING on the unique
  * index (account_id, fit_id): NULL fit_ids never conflict.
+ * `update(values)` changes every row the filters match.
  */
 
 type Row = Record<string, unknown>;
@@ -33,6 +34,7 @@ export class FakeQuery implements PromiseLike<{
   private filters: Filter[] = [];
   private window?: [number, number];
   private pendingUpsert?: { rows: Row[]; conflictKeys?: string[] };
+  private pendingUpdate?: Row;
 
   constructor(
     private readonly db: FakeSupabase,
@@ -51,6 +53,10 @@ export class FakeQuery implements PromiseLike<{
   }
   eq(column: string, value: unknown) {
     this.filters.push((r) => r[column] === value);
+    return this;
+  }
+  neq(column: string, value: unknown) {
+    this.filters.push((r) => r[column] !== value);
     return this;
   }
   is(column: string, value: null) {
@@ -78,8 +84,18 @@ export class FakeQuery implements PromiseLike<{
     return this;
   }
 
+  update(values: Row) {
+    this.pendingUpdate = values;
+    return this;
+  }
+
   private run(): Row[] {
     const stored = (this.db.tables[this.table] ??= []);
+    if (this.pendingUpdate) {
+      const changed = stored.filter((r) => this.filters.every((f) => f(r)));
+      for (const row of changed) Object.assign(row, this.pendingUpdate);
+      return changed;
+    }
     if (this.pendingUpsert) {
       const { rows, conflictKeys } = this.pendingUpsert;
       const inserted: Row[] = [];
