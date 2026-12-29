@@ -14,6 +14,7 @@ pnpm start                         # Open existing production server
 
 # Linting & Formatting
 pnpm lint                          # Run ESLint on entire codebase
+pnpm typecheck                     # Generate Next route/asset types, then tsc --noEmit
 
 # Testing (Vitest + React Testing Library)
 pnpm test                          # Run all tests once
