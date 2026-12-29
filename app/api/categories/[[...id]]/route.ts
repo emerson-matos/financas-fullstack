@@ -119,7 +119,7 @@ export async function PUT(
 
     const category = await update("categories", id, {
       ...body,
-      updated_by: userId,
+      last_modified_by: userId,
     });
 
     return createSuccessResponse(category);
@@ -149,7 +149,7 @@ export async function PATCH(
 
     const category = await update("categories", id, {
       ...body,
-      updated_by: userId,
+      last_modified_by: userId,
     });
 
     return createSuccessResponse(category);

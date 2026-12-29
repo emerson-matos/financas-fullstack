@@ -10,11 +10,12 @@ vi.mock("@/lib/api/auth", () => ({
 const mockCreate = vi.fn();
 const mockPaginate = vi.fn();
 const mockFindById = vi.fn();
+const mockUpdate = vi.fn();
 vi.mock("@/lib/supabase/queries", () => ({
   create: mockCreate,
   paginate: mockPaginate,
   findById: mockFindById,
-  update: vi.fn(),
+  update: mockUpdate,
   deleteById: vi.fn(),
 }));
 
@@ -81,5 +82,39 @@ describe("GET /api/categories — isolation", () => {
     // No categories from other users leaked through (response is wrapped in { data: ... })
     const ids = body.data.content.map((c: { user_id: string }) => c.user_id);
     expect(ids.every((id: string) => id === "user-1")).toBe(true);
+  });
+});
+
+describe.each(["PUT", "PATCH"] as const)("%s /api/categories/[id]", (method) => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUpdate.mockResolvedValue({ id: "cat-1", name: "Mercado" });
+  });
+
+  async function send(body: object) {
+    const route = await import("./route");
+    return route[method](
+      new NextRequest("http://localhost/api/categories/cat-1", {
+        method,
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: ["cat-1"] }) },
+    );
+  }
+
+  it("records the editor in last_modified_by, the column the table has", async () => {
+    const res = await send({ name: "Mercado" });
+
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith("categories", "cat-1", {
+      name: "Mercado",
+      last_modified_by: "user-1",
+    });
+  });
+
+  it("ignores a last_modified_by sent by the client", async () => {
+    await send({ name: "Mercado", last_modified_by: "other-user" });
+
+    expect(mockUpdate.mock.calls[0][2].last_modified_by).toBe("user-1");
   });
 });

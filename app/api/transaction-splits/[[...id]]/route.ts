@@ -80,7 +80,7 @@ export async function PUT(
   { params }: { params: Promise<{ id?: string[] }> },
 ) {
   try {
-    const { userId } = await requireAuth();
+    await requireAuth();
     const resolvedParams = await params;
     const id = resolvedParams?.id?.[0];
 
@@ -93,10 +93,8 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const data = await update("transaction_splits", id, {
-      ...body,
-      updated_by: userId,
-    });
+    // transaction_splits has no author columns (no last_modified_by).
+    const data = await update("transaction_splits", id, { ...body });
 
     return createSuccessResponse(data);
   } catch (error) {
