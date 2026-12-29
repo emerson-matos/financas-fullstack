@@ -55,13 +55,13 @@ function parseOrBadRequest<S extends z.ZodType>(
 }
 
 /**
- * thc.user_accounts has UNIQUE (user_id, identification), whatever the type,
- * so a checking account can't share a name with a card. Say that plainly.
+ * Account names are unique per user (per institution and type, among active
+ * accounts, once uk_user_accounts_active_name is in place). Say that plainly.
  */
 function duplicateNameError(identification?: string | null): ConflictException {
   const name = identification ?? "";
   return new ConflictException(
-    `Você já tem uma conta ou cartão chamado "${name}". Use outro nome, por exemplo com o tipo no fim.`,
+    `Você já tem uma conta ou cartão chamado "${name}". Use outro nome.`,
     "duplicate_account",
   );
 }
