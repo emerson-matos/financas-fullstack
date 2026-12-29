@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { NextRequest } from "next/server";
 
 import { requireAuth } from "@/lib/api/auth";
 
@@ -33,7 +32,7 @@ describe("GET /api/institutions", () => {
     mockOrder.mockResolvedValueOnce({ data: rows, error: null });
 
     const { GET } = await import("./route");
-    const res = await GET(new NextRequest("http://localhost/api/institutions"));
+    const res = await GET();
 
     expect(res.status).toBe(200);
     expect(requireAuth).toHaveBeenCalled();
@@ -48,7 +47,7 @@ describe("GET /api/institutions", () => {
     mockOrder.mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "boom" } });
 
     const { GET } = await import("./route");
-    const res = await GET(new NextRequest("http://localhost/api/institutions"));
+    const res = await GET();
 
     expect(res.status).toBe(500);
   });

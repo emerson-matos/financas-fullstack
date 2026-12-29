@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import {
   createErrorResponse,
   createPagedContent,
@@ -12,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
  * catalog (user_id NULL) plus the user's own, as RLS allows. The list is
  * small, so it is returned whole in the usual { content, page } shape.
  */
-export async function GET(_request: NextRequest) {
+export async function GET() {
   try {
     await requireAuth();
     const supabase = await createClient();
