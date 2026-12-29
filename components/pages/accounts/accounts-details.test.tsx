@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { HttpError } from "@/lib/api";
+
 import { AccountDetails } from "./accounts-details";
 
 const router = vi.hoisted(() => ({
@@ -121,5 +123,38 @@ describe("AccountDetails", () => {
       }),
     );
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("explains why the delete was refused when the server says so", async () => {
+    const message =
+      "Esta conta tem transações ou lançamentos recorrentes, por isso não pode ser excluída.";
+    mockDelete.mockImplementation((_id, options) =>
+      options.onError(new HttpError(409, message, "account_has_transactions")),
+    );
+    render(<AccountDetails id="acc-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: /excluir/i }));
+    confirmDelete(await screen.findByRole("alertdialog"));
+
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ description: message }),
+    );
+  });
+
+  it("shows the Portuguese fallback, not the server's text, on a 500", async () => {
+    mockDelete.mockImplementation((_id, options) =>
+      options.onError(new HttpError(500, "Internal server error")),
+    );
+    render(<AccountDetails id="acc-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: /excluir/i }));
+    confirmDelete(await screen.findByRole("alertdialog"));
+
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description:
+          "Não foi possível excluir a conta. Tente novamente em alguns instantes.",
+      }),
+    );
   });
 });

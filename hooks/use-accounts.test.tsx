@@ -65,7 +65,7 @@ describe("useAccounts", () => {
     expect(accountService.getAccounts).toHaveBeenCalledWith(
       expect.objectContaining({
         page: 0,
-        size: 10,
+        size: 100,
         sort: ["identification,asc"],
       })
     );

@@ -1,16 +1,77 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { z } from "zod";
 import {
   createErrorResponse,
   createPagedContent,
   createSuccessResponse,
 } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
-import { BadRequestAlertException, NotFoundException } from "@/lib/api/errors";
+import {
+  BadRequestAlertException,
+  ConflictException,
+  getPostgresErrorCode,
+  NotFoundException,
+  PG_FOREIGN_KEY_VIOLATION,
+  PG_UNIQUE_VIOLATION,
+} from "@/lib/api/errors";
+import {
+  accountCreateSchema,
+  accountUpdateSchema,
+  clearCardFieldsUnlessCard,
+} from "@/lib/schemas/account";
 import { update, deleteById } from "@/lib/supabase/queries";
 import { createClient } from "@/lib/supabase/server";
 
 // Initial category ID (from seed data)
 const INITIAL_CATEGORY_ID = "00000000-0000-0000-0000-000000000000";
+
+const ENTITY = "appUserAccount";
+
+async function readJsonBody(request: NextRequest): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    throw new BadRequestAlertException(
+      "Corpo da requisição inválido",
+      ENTITY,
+      "invalidrequest",
+    );
+  }
+}
+
+function parseOrBadRequest<S extends z.ZodType>(
+  schema: S,
+  body: unknown,
+): z.infer<S> {
+  const result = schema.safeParse(body);
+  if (!result.success) {
+    throw new BadRequestAlertException(
+      result.error.issues[0]?.message ?? "Dados da conta inválidos",
+      ENTITY,
+      "invalidaccount",
+    );
+  }
+  return result.data;
+}
+
+/**
+ * thc.user_accounts has UNIQUE (user_id, identification), whatever the type,
+ * so a checking account can't share a name with a card. Say that plainly.
+ */
+function duplicateNameError(identification?: string | null): ConflictException {
+  const name = identification ?? "";
+  return new ConflictException(
+    `Você já tem uma conta ou cartão chamado "${name}". Use outro nome, por exemplo com o tipo no fim.`,
+    "duplicate_account",
+  );
+}
+
+function rethrowDuplicate(error: unknown, identification?: string | null): never {
+  if (getPostgresErrorCode(error) === PG_UNIQUE_VIOLATION) {
+    throw duplicateNameError(identification);
+  }
+  throw error;
+}
 
 export async function GET(
   request: NextRequest,
@@ -71,31 +132,34 @@ export async function GET(
 export async function POST(request: NextRequest) {
   try {
     const { userId } = await requireAuth();
-    const body = await request.json();
+    const body = await readJsonBody(request);
     const supabase = await createClient();
 
     if (!body) {
       throw new BadRequestAlertException(
         "Request body is required",
-        "appUserAccount",
+        ENTITY,
         "invalidrequest",
       );
     }
 
-    const { initial_amount, ...accountData } = body;
+    const { initial_amount, ...accountData } = clearCardFieldsUnlessCard(
+      parseOrBadRequest(accountCreateSchema, body),
+    );
 
     // Create the account
     const { data: account, error: accountError } = await supabase
       .from("user_accounts")
       .insert({
         ...accountData,
+        currency: accountData.currency ?? "BRL",
         user_id: userId,
         created_by: userId,
       })
       .select()
       .single();
 
-    if (accountError) throw accountError;
+    if (accountError) rethrowDuplicate(accountError, accountData.identification);
 
     // If initial_amount is provided and not zero, create initial transaction
     if (initial_amount && initial_amount !== 0) {
@@ -114,7 +178,17 @@ export async function POST(request: NextRequest) {
         created_by: userId,
       });
 
-      if (txError) throw txError;
+      if (txError) {
+        // Best effort: don't leave an account without its starting balance,
+        // or the retry would hit the unique name. Not a real transaction;
+        // an RPC would make this atomic.
+        try {
+          await deleteById("user_accounts", account.id);
+        } catch (rollbackError) {
+          console.error("[accounts] rollback after initial balance failed", rollbackError);
+        }
+        throw txError;
+      }
     }
 
     // Refresh account data from view to get calculated balance
@@ -142,16 +216,25 @@ export async function PUT(
     if (!id) {
       throw new BadRequestAlertException(
         "Account ID is required",
-        "appUserAccount",
+        ENTITY,
         "idrequired",
       );
     }
 
-    const body = await request.json();
-    const account = await update("user_accounts", id, {
-      ...body,
-      updated_by: userId,
-    });
+    const data = clearCardFieldsUnlessCard(
+      parseOrBadRequest(accountUpdateSchema, await readJsonBody(request)),
+    );
+
+    let account;
+    try {
+      account = await update("user_accounts", id, {
+        ...data,
+        // The table has last_modified_by; there is no updated_by column.
+        last_modified_by: userId,
+      });
+    } catch (error) {
+      rethrowDuplicate(error, data.identification);
+    }
 
     return createSuccessResponse(account);
   } catch (error) {
@@ -159,34 +242,7 @@ export async function PUT(
   }
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id?: string[] }> },
-) {
-  try {
-    const { userId } = await requireAuth();
-    const resolvedParams = await params;
-    const id = resolvedParams?.id?.[0];
-
-    if (!id) {
-      throw new BadRequestAlertException(
-        "Account ID is required",
-        "appUserAccount",
-        "idrequired",
-      );
-    }
-
-    const body = await request.json();
-    const account = await update("user_accounts", id, {
-      ...body,
-      updated_by: userId,
-    });
-
-    return createSuccessResponse(account);
-  } catch (error) {
-    return createErrorResponse(error);
-  }
-}
+export const PATCH = PUT;
 
 export async function DELETE(
   _request: NextRequest,
@@ -200,12 +256,22 @@ export async function DELETE(
     if (!id) {
       throw new BadRequestAlertException(
         "Account ID is required",
-        "appUserAccount",
+        ENTITY,
         "idrequired",
       );
     }
 
-    await deleteById("user_accounts", id);
+    try {
+      await deleteById("user_accounts", id);
+    } catch (error) {
+      if (getPostgresErrorCode(error) === PG_FOREIGN_KEY_VIOLATION) {
+        throw new ConflictException(
+          "Esta conta tem transações ou lançamentos recorrentes, por isso não pode ser excluída.",
+          "account_has_transactions",
+        );
+      }
+      throw error;
+    }
 
     return new NextResponse(null, { status: 204 });
   } catch (error) {

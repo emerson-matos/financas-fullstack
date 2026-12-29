@@ -14,7 +14,8 @@ export const useAccounts = (params?: {
 }) => {
   const queryParams = {
     page: 0,
-    size: 10,
+    // Lists, totals and account pickers read this one page; 10 hid accounts.
+    size: 100,
     sort: ["identification,asc"],
     ...params,
   };

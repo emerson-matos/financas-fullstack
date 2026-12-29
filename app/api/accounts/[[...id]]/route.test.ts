@@ -148,3 +148,238 @@ describe("GET /api/accounts — list response shape", () => {
     });
   });
 });
+
+function jsonRequest(url: string, method: string, body: unknown) {
+  return new NextRequest(url, {
+    method,
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json" },
+  });
+}
+
+describe("POST /api/accounts — validation and errors", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSupabase.from.mockReturnThis();
+    mockSupabase.select.mockReturnThis();
+    mockSupabase.insert.mockReturnThis();
+    mockSupabase.eq.mockReturnThis();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("answers 409 with a clear message when the name is already used", async () => {
+    mockSingle.mockResolvedValueOnce({
+      data: null,
+      error: { code: "23505", message: "duplicate key value" },
+    });
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "Nubank",
+        kind: "CHECKING",
+        currency: "BRL",
+      }),
+    );
+
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.errorKey).toBe("duplicate_account");
+    expect(body.error).toContain('"Nubank"');
+  });
+
+  it("answers 400 when the name is too short", async () => {
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "N",
+        kind: "CHECKING",
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockSupabase.insert).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 on a body that is not JSON", async () => {
+    const { POST } = await import("./route");
+    const res = await POST(
+      new NextRequest("http://localhost/api/accounts", {
+        method: "POST",
+        body: "not json",
+      }),
+    );
+
+    expect(res.status).toBe(400);
+  });
+
+  it("drops fields the client may not set and clears card fields for other types", async () => {
+    mockSingle
+      .mockResolvedValueOnce({ data: { id: "acc-1", currency: "BRL" }, error: null })
+      .mockResolvedValueOnce({ data: { id: "acc-1" }, error: null });
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "  Nubank Conta ",
+        kind: "CHECKING",
+        currency: "BRL",
+        credit_limit: 0,
+        bill_closing_day: 5,
+        bill_due_day: 15,
+        id: "forged-id",
+        user_id: "someone-else",
+        deactivated_at: "2026-01-01",
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(mockSupabase.insert).toHaveBeenCalledWith({
+      identification: "Nubank Conta",
+      kind: "CHECKING",
+      currency: "BRL",
+      credit_limit: null,
+      bill_closing_day: null,
+      bill_due_day: null,
+      user_id: "user-1",
+      created_by: "user-1",
+    });
+  });
+
+  it("still accepts an account without a type", async () => {
+    mockSingle
+      .mockResolvedValueOnce({ data: { id: "acc-2", currency: "BRL" }, error: null })
+      .mockResolvedValueOnce({ data: { id: "acc-2" }, error: null });
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "Conta antiga",
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(mockSupabase.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ identification: "Conta antiga", currency: "BRL" }),
+    );
+  });
+
+  it("removes the new account when its starting balance can't be saved", async () => {
+    mockSingle.mockResolvedValueOnce({
+      data: { id: "acc-3", currency: "BRL" },
+      error: null,
+    });
+    mockSupabase.insert
+      .mockReturnValueOnce(mockSupabase)
+      .mockResolvedValueOnce({ error: { code: "23514", message: "check" } });
+    mockDeleteById.mockResolvedValueOnce(undefined);
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "Com saldo",
+        kind: "CHECKING",
+        initial_amount: 100,
+      }),
+    );
+
+    expect(res.status).toBe(500);
+    expect(mockDeleteById).toHaveBeenCalledWith("user_accounts", "acc-3");
+  });
+});
+
+describe("PUT /api/accounts/:id — payload", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("writes last_modified_by and only the account's own columns", async () => {
+    mockUpdate.mockResolvedValueOnce({ id: "acc-1" });
+
+    const { PUT } = await import("./route");
+    const res = await PUT(
+      jsonRequest("http://localhost/api/accounts/acc-1", "PUT", {
+        identification: "Nubank Conta",
+        kind: "CHECKING",
+        currency: "BRL",
+        initial_amount: 0,
+        updated_by: "x",
+        user_id: "someone-else",
+      }),
+      makeParams("acc-1"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith("user_accounts", "acc-1", {
+      identification: "Nubank Conta",
+      kind: "CHECKING",
+      currency: "BRL",
+      credit_limit: null,
+      bill_closing_day: null,
+      bill_due_day: null,
+      last_modified_by: "user-1",
+    });
+  });
+
+  it("keeps card fields for a credit card", async () => {
+    mockUpdate.mockResolvedValueOnce({ id: "acc-1" });
+
+    const { PUT } = await import("./route");
+    await PUT(
+      jsonRequest("http://localhost/api/accounts/acc-1", "PUT", {
+        identification: "Nubank",
+        kind: "CREDIT_CARD",
+        credit_limit: 5000,
+        bill_closing_day: 3,
+        bill_due_day: 10,
+      }),
+      makeParams("acc-1"),
+    );
+
+    expect(mockUpdate).toHaveBeenCalledWith(
+      "user_accounts",
+      "acc-1",
+      expect.objectContaining({
+        credit_limit: 5000,
+        bill_closing_day: 3,
+        bill_due_day: 10,
+      }),
+    );
+  });
+
+  it("answers 409 when the new name is already used", async () => {
+    mockUpdate.mockRejectedValueOnce({ code: "23505", message: "duplicate" });
+
+    const { PUT } = await import("./route");
+    const res = await PUT(
+      jsonRequest("http://localhost/api/accounts/acc-1", "PUT", {
+        identification: "Nubank",
+      }),
+      makeParams("acc-1"),
+    );
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).errorKey).toBe("duplicate_account");
+  });
+});
+
+describe("DELETE /api/accounts/:id — account in use", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("answers 409 explaining that the account has transactions", async () => {
+    mockDeleteById.mockRejectedValueOnce({ code: "23503", message: "fk" });
+
+    const { DELETE } = await import("./route");
+    const res = await DELETE(
+      new NextRequest("http://localhost/api/accounts/acc-1", { method: "DELETE" }),
+      makeParams("acc-1"),
+    );
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).errorKey).toBe("account_has_transactions");
+  });
+});

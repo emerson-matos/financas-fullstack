@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   ApiError,
   BadRequestAlertException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
   UnauthorizedException,
@@ -31,5 +32,12 @@ describe("ApiError subclasses", () => {
     const e = new ForbiddenException("msg");
     expect(e).toBeInstanceOf(ApiError);
     expect(e.statusCode).toBe(403);
+  });
+
+  it("ConflictException has status 409 and keeps its errorKey", () => {
+    const e = new ConflictException("msg", "duplicate_account");
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e.statusCode).toBe(409);
+    expect(e.errorKey).toBe("duplicate_account");
   });
 });
