@@ -5,10 +5,10 @@ import { requireAuth } from "@/lib/api/auth";
 import {
   BadRequestAlertException,
   ConflictException,
+  ForbiddenException,
   getPostgresErrorCode,
   PG_UNIQUE_VIOLATION,
 } from "@/lib/api/errors";
-import { assertAccountsOwned } from "@/lib/ofx-import-dedup";
 import { createClient } from "@/lib/supabase/server";
 
 const ENTITY = "appUserAccount";
@@ -45,7 +45,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const { account_id: accountId, account_ref: ref } = parsed.data;
 
     const supabase = await createClient();
-    await assertAccountsOwned(supabase, [accountId], userId);
+    const { data: target, error: targetError } = await supabase
+      .from("user_accounts")
+      .select("id, deactivated_at")
+      .eq("id", accountId)
+      .eq("user_id", userId);
+    if (targetError) throw targetError;
+    const account = (target ?? [])[0] as
+      | { id: string; deactivated_at: string | null }
+      | undefined;
+    if (!account) {
+      throw new ForbiddenException("Conta não encontrada ou sem permissão");
+    }
+    // An archived account never matches, so don't move the link onto it.
+    if (account.deactivated_at) {
+      throw new ConflictException("Essa conta foi arquivada", "account_archived");
+    }
+
+    // Two steps, not one transaction: if the second fails, the old link is
+    // gone and the next import simply asks again.
 
     const cleared = await supabase
       .from("user_accounts")

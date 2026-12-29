@@ -103,7 +103,7 @@ describe("ofxAccountRef", () => {
     expect(ref).not.toContain("000001");
   });
 
-  it("differs per user, statement type and branch", () => {
+  it("differs per user, statement type, branch and account type", () => {
     const ref = ofxAccountRef("user-1", identity);
     expect(ofxAccountRef("user-2", identity)).not.toBe(ref);
     expect(
@@ -112,6 +112,10 @@ describe("ofxAccountRef", () => {
     expect(ofxAccountRef("user-1", { ...identity, branchId: "0002" })).not.toBe(
       ref,
     );
+    // Savings often has the same branch and number as checking.
+    expect(
+      ofxAccountRef("user-1", { ...identity, accountType: "SAVINGS" }),
+    ).not.toBe(ref);
   });
 
   it("is null without an account number", () => {

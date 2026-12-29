@@ -397,6 +397,8 @@ export function DataImport() {
     "c0000000-0000-0000-0000-000000000002", // Default to "Desconhecido"
   );
   const [isProcessing, setIsProcessing] = useState(false);
+  /** Saving the account picks after a successful import. */
+  const [isFinishing, setIsFinishing] = useState(false);
 
   const { data: accountsData } = useAccounts({ sort: ["identification,asc"] });
   const { data: institutionsData } = useInstitutions();
@@ -427,6 +429,7 @@ export function DataImport() {
     setCurrentStep("upload");
     setFiles([]);
     setIsProcessing(false);
+    setIsFinishing(false);
   };
 
   const updateFile = (key: string, change: Partial<FileImport>) => {
@@ -580,6 +583,7 @@ export function DataImport() {
         } else {
           toast.success("Transações importadas com sucesso!");
         }
+        setIsFinishing(true);
         // Remember the picks before leaving, so the next import of these
         // statements picks the same accounts. The import already succeeded,
         // so a failure here is only logged.
@@ -752,12 +756,13 @@ export function DataImport() {
                 onClick={handleConfirmImport}
                 disabled={
                   importMutation.isPending ||
+                  isFinishing ||
                   missingAccount ||
                   reparsing ||
                   newCount === 0
                 }
               >
-                {importMutation.isPending
+                {importMutation.isPending || isFinishing
                   ? "Importando..."
                   : missingAccount
                     ? "Escolha a conta de cada arquivo"

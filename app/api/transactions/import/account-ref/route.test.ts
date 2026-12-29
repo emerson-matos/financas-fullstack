@@ -57,6 +57,12 @@ describe("POST /api/transactions/import/account-ref", () => {
     expect(refOf(OTHER)).toBe(REF);
   });
 
+  it("won't link an archived account", async () => {
+    db.tables.user_accounts[1].deactivated_at = "2026-12-01T00:00:00Z";
+    expect(await remember({ account_id: B, account_ref: REF })).toBe(409);
+    expect(refOf(A)).toBe(REF);
+  });
+
   it("refuses anything that isn't an account id and a hash", async () => {
     expect(await remember({ account_id: B, account_ref: "00000-7" })).toBe(400);
     expect(await remember({ account_id: "acc", account_ref: REF })).toBe(400);
