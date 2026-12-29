@@ -50,7 +50,12 @@ export default function CreateAccountPage() {
         description: `A conta "${values.identification}" foi adicionada.`,
       });
       if (addAnother) {
-        setCarry({ currency: values.currency, institution_id: institutionId });
+        // Keep the last bank even after a cash account (whose hidden bank
+        // field still holds it), so the next account starts there.
+        setCarry({
+          currency: values.currency,
+          institution_id: values.institution_id ?? null,
+        });
         setFormKey((key) => key + 1);
         return;
       }

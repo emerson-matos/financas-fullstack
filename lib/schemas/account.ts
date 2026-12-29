@@ -66,3 +66,12 @@ export function clearCardFieldsUnlessCard<T extends AccountUpdateInput>(
   for (const field of CARD_FIELDS) cleared[field] = null;
   return cleared;
 }
+
+/**
+ * Cash has no bank. When the payload sets CASH, store no bank, even if it
+ * sent one (older clients may still send the form's hidden bank).
+ */
+export function clearBankForCash<T extends AccountUpdateInput>(data: T): T {
+  if (data.kind !== "CASH") return data;
+  return { ...data, institution_id: null };
+}
