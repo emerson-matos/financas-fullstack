@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+import { useAccounts } from "@/hooks/use-accounts";
 import { institutionLabel, useInstitutions } from "@/hooks/use-institutions";
 import { suggestAccountName } from "@/lib/accounts/suggest-name";
 import { accountKinds, currencies, type AccountKind } from "@/lib/constants";
@@ -118,13 +119,9 @@ export function AccountForm({
 
   // Don't reset here: the parent navigates away on success and keeps the
   // user's input on failure so they can retry without retyping.
-  // Which submit button was pressed. Enter presses the first submit button in
-  // the form, "Criar conta", so it must stay first.
-  const intentRef = useRef<"default" | "another">("default");
-
-  const handleSubmit = async (values: FormValues) => {
-    const addAnother = intentRef.current === "another";
-    intentRef.current = "default";
+  // "Criar conta" is the form's submit (Enter included); "Criar e adicionar
+  // outra" is a plain button that runs the same validation with addAnother.
+  const submitWith = (addAnother: boolean) => async (values: FormValues) => {
     const serverErrors = await onSubmit(values, { addAnother });
     if (serverErrors?.identification) {
       form.setError(
@@ -145,6 +142,8 @@ export function AccountForm({
     name: "institution_id",
   });
   const { data: institutions } = useInstitutions();
+  // Existing accounts, so the suggestion doesn't propose a name already in use.
+  const accounts = useAccounts()?.data;
 
   // Propose a name ("Nubank Cartão") while the user hasn't written their own:
   // only replace the field when it's empty or still holds our last proposal.
@@ -153,23 +152,38 @@ export function AccountForm({
   useEffect(() => {
     if (isEditMode) return;
     const bank = institutions?.find((i) => i.id === institutionId);
+    // Names are unique per bank and type among active accounts; cash has no
+    // bank.
+    const bankForName = kind === "CASH" ? null : (institutionId ?? null);
+    const taken = (accounts ?? [])
+      .filter(
+        (account) =>
+          account.kind === kind &&
+          (account.institution_id ?? null) === bankForName,
+      )
+      .map((account) => account.identification);
     const suggestion = suggestAccountName(
       kind,
       bank ? institutionLabel(bank) : undefined,
+      taken,
     );
     const current = form.getValues("identification") ?? "";
     if (current === "" || current === lastSuggestionRef.current) {
-      form.setValue("identification", suggestion, {
-        shouldValidate: false,
-        shouldDirty: false,
-      });
+      if (suggestion !== current) {
+        form.setValue("identification", suggestion, {
+          shouldValidate: false,
+          shouldDirty: false,
+        });
+        // An error about the previous name doesn't apply to the new one.
+        form.clearErrors("identification");
+      }
       lastSuggestionRef.current = suggestion;
     }
-  }, [isEditMode, kind, institutionId, institutions, form]);
+  }, [isEditMode, kind, institutionId, institutions, accounts, form]);
 
   return (
     <form
-      onSubmit={form.handleSubmit(handleSubmit)}
+      onSubmit={form.handleSubmit(submitWith(false))}
       className="mb-8 space-y-8 p-4"
     >
       <FieldGroup>
@@ -437,9 +451,6 @@ export function AccountForm({
             type="submit"
             disabled={isLoading}
             className="flex-2"
-            onClick={() => {
-              intentRef.current = "default";
-            }}
           >
             {isLoading ? (
               <>
@@ -458,13 +469,11 @@ export function AccountForm({
 
           {!isEditMode && (
             <Button
-              type="submit"
+              type="button"
               variant="secondary"
               disabled={isLoading}
               className="flex-1"
-              onClick={() => {
-                intentRef.current = "another";
-              }}
+              onClick={form.handleSubmit(submitWith(true))}
             >
               Criar e adicionar outra
             </Button>

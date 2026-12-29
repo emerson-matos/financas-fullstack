@@ -6,6 +6,11 @@ import { HttpError } from "@/lib/api";
 
 import { AccountEditForm } from "./account-edit-form";
 
+// Polyfills Radix Select needs in jsdom
+Element.prototype.scrollIntoView = vi.fn();
+Element.prototype.hasPointerCapture = vi.fn(() => false);
+Element.prototype.releasePointerCapture = vi.fn();
+
 const router = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
@@ -49,6 +54,7 @@ const account = {
   institution_id: NUBANK_ID,
 };
 vi.mock("@/hooks/use-accounts", () => ({
+  useAccounts: () => ({ data: [] }),
   useAccount: () => ({ data: account, isLoading: false }),
   useUpdateAccount: () => ({ mutateAsync: mockMutateAsync, isPending: false }),
 }));
@@ -120,5 +126,20 @@ describe("AccountEditForm", () => {
       ),
     );
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("drops the bank when the account becomes cash", async () => {
+    const user = userEvent.setup();
+    mockMutateAsync.mockResolvedValue({ id: "acc-1" });
+    render(<AccountEditForm accountId="acc-1" />);
+
+    await user.click(screen.getByRole("combobox", { name: /tipo de conta/i }));
+    await user.click(await screen.findByRole("option", { name: "Dinheiro" }));
+    await user.click(screen.getByRole("button", { name: /salvar alterações/i }));
+
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalled());
+    expect(mockMutateAsync.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({ kind: "CASH", institution_id: null }),
+    );
   });
 });

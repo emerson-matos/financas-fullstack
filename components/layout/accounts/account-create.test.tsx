@@ -1,11 +1,13 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Polyfills Radix Select needs in jsdom
 Element.prototype.scrollIntoView = vi.fn();
 Element.prototype.hasPointerCapture = vi.fn(() => false);
 Element.prototype.releasePointerCapture = vi.fn();
+
+import { useAccounts } from "@/hooks/use-accounts";
 
 import { AccountForm } from "./account-create";
 
@@ -36,6 +38,10 @@ async function pickBank(user: ReturnType<typeof userEvent.setup>, label: string)
 }
 
 describe("AccountForm", () => {
+  afterEach(() => {
+    vi.mocked(useAccounts).mockReset();
+  });
+
   const mockOnSubmit = vi.fn();
   const mockOnClose = vi.fn();
 
@@ -247,6 +253,43 @@ describe("AccountForm", () => {
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(expect.anything(), { addAnother: false }),
     );
+  });
+
+  it("suggests a numbered name when the plain one is already used", async () => {
+    const user = userEvent.setup();
+    vi.mocked(useAccounts).mockReturnValue({
+      data: [
+        { id: "a1", identification: "Nubank Conta", kind: "CHECKING", institution_id: NUBANK_ID },
+        // "Nubank Conta 2" exists only as another type or without the bank,
+        // so it is still free for a Nubank checking account.
+        { id: "a2", identification: "Nubank Conta 2", kind: "CREDIT_CARD", institution_id: NUBANK_ID },
+        { id: "a3", identification: "Nubank Conta 2", kind: "CHECKING", institution_id: null },
+      ],
+    } as never);
+    renderComponent();
+
+    await pickKind(user, "Conta Corrente");
+    await pickBank(user, "Nubank");
+
+    expect(screen.getByLabelText(/identificação da conta/i)).toHaveValue("Nubank Conta 2");
+  });
+
+  it("clears the name error when a new suggestion fills the field", async () => {
+    const user = userEvent.setup();
+    renderComponent();
+
+    await user.click(screen.getByRole("button", { name: /^criar conta$/i }));
+    expect(
+      await screen.findByText(/identificação deve ter pelo menos 2 caracteres/i),
+    ).toBeInTheDocument();
+
+    await pickKind(user, "Conta Corrente");
+    await pickBank(user, "Nubank");
+
+    expect(screen.getByLabelText(/identificação da conta/i)).toHaveValue("Nubank Conta");
+    expect(
+      screen.queryByText(/identificação deve ter pelo menos 2 caracteres/i),
+    ).not.toBeInTheDocument();
   });
 
   it("shows loading state", () => {

@@ -46,6 +46,7 @@ const mockMutateAsync = vi.fn();
 const createMutation = { mutateAsync: mockMutateAsync, isPending: false };
 vi.mock("@/hooks/use-accounts", () => ({
   useCreateAccount: () => createMutation,
+  useAccounts: () => ({ data: [] }),
 }));
 
 async function fillAndSubmit(
@@ -184,10 +185,18 @@ describe("CreateAccountPage", () => {
     );
   });
 
-  it("sends no bank for cash", async () => {
+  it("sends no bank for cash, even after a bank was picked", async () => {
+    const user = userEvent.setup();
     mockMutateAsync.mockResolvedValue({ id: "acc-9" });
     render(<CreateAccountPage />);
 
+    // Pick a bank for a checking account first, then switch to cash: the
+    // bank stays in the form state but must not be sent.
+    await user.click(screen.getByRole("combobox", { name: /tipo de conta/i }));
+    await user.click(await screen.findByRole("option", { name: "Conta Corrente" }));
+    await user.click(screen.getByRole("combobox", { name: /banco/i }));
+    await user.click(await screen.findByRole("option", { name: "Nubank" }));
+    await user.clear(screen.getByLabelText(/identificação da conta/i));
     await fillAndSubmit("Dinheiro");
 
     await waitFor(() =>

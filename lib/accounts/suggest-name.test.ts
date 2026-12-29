@@ -26,3 +26,26 @@ describe("suggestAccountName", () => {
     expect(suggestAccountName("INVESTMENT", "B".repeat(60)).length).toBeLessThanOrEqual(50);
   });
 });
+
+describe("suggestAccountName with names already in use", () => {
+  it("adds a number when the name is taken, ignoring case and spaces", () => {
+    expect(suggestAccountName("CHECKING", "Nubank", [" nubank conta "])).toBe(
+      "Nubank Conta 2",
+    );
+    expect(
+      suggestAccountName("CHECKING", "Nubank", ["Nubank Conta", "Nubank Conta 2"]),
+    ).toBe("Nubank Conta 3");
+  });
+
+  it("numbers a second wallet too", () => {
+    expect(suggestAccountName("CASH", undefined, ["Carteira"])).toBe("Carteira 2");
+  });
+
+  it("keeps a numbered name within 50 characters", () => {
+    const base = "B".repeat(60);
+    const first = suggestAccountName("INVESTMENT", base);
+    const second = suggestAccountName("INVESTMENT", base, [first]);
+    expect(second.length).toBeLessThanOrEqual(50);
+    expect(second.endsWith(" 2")).toBe(true);
+  });
+});
