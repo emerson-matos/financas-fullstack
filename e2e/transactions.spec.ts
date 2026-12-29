@@ -224,7 +224,10 @@ test("an account created without a type is listed in Contas", async ({
     await openApp(page);
     await clickSidebar(page, "Contas");
     await page.waitForURL(/\/dashboard\/accounts$/);
-    await expect(page.getByText(name, { exact: true })).toBeVisible();
+    // No bank and no type: listed under "Sem banco".
+    await expect(
+      page.getByTestId("account-group-none").getByText(name, { exact: true }),
+    ).toBeVisible();
   } finally {
     await deleteAccountDeep(request, id);
   }

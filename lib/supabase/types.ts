@@ -318,6 +318,45 @@ export type Database = {
           },
         ]
       }
+      institutions: {
+        Row: {
+          aliases: string[]
+          code: string | null
+          color: string | null
+          created_at: string
+          id: string
+          logo_url: string | null
+          name: string
+          short_name: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          aliases?: string[]
+          code?: string | null
+          color?: string | null
+          created_at?: string
+          id?: string
+          logo_url?: string | null
+          name: string
+          short_name?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          aliases?: string[]
+          code?: string | null
+          color?: string | null
+          created_at?: string
+          id?: string
+          logo_url?: string | null
+          name?: string
+          short_name?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       member_debts: {
         Row: {
           amount: number
@@ -708,6 +747,7 @@ export type Database = {
           group_id: string | null
           id: string
           identification: string
+          institution_id: string | null
           kind: string | null
           last_modified_by: string | null
           updated_at: string | null
@@ -724,6 +764,7 @@ export type Database = {
           group_id?: string | null
           id?: string
           identification: string
+          institution_id?: string | null
           kind?: string | null
           last_modified_by?: string | null
           updated_at?: string | null
@@ -740,6 +781,7 @@ export type Database = {
           group_id?: string | null
           id?: string
           identification?: string
+          institution_id?: string | null
           kind?: string | null
           last_modified_by?: string | null
           updated_at?: string | null
@@ -751,6 +793,13 @@ export type Database = {
             columns: ["group_id"]
             isOneToOne: false
             referencedRelation: "app_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_accounts_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
             referencedColumns: ["id"]
           },
         ]
@@ -843,8 +892,11 @@ export type Database = {
           group_id: string | null
           id: string | null
           identification: string | null
+          institution_id: string | null
           kind: string | null
           last_modified_by: string | null
+          total_expense: number | null
+          total_income: number | null
           updated_at: string | null
           user_id: string | null
         }
@@ -854,6 +906,13 @@ export type Database = {
             columns: ["group_id"]
             isOneToOne: false
             referencedRelation: "app_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_accounts_institution_id_fkey"
+            columns: ["institution_id"]
+            isOneToOne: false
+            referencedRelation: "institutions"
             referencedColumns: ["id"]
           },
         ]
@@ -871,6 +930,10 @@ export type Database = {
         Returns: string
       }
       get_user_metadata: { Args: { user_uuid?: string }; Returns: Json }
+      institution_is_usable_by: {
+        Args: { p_institution_id: string; p_user_id: string }
+        Returns: boolean
+      }
       is_onboarding_completed: {
         Args: { user_uuid?: string }
         Returns: boolean

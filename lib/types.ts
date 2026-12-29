@@ -73,9 +73,21 @@ export interface UserAccount {
   created_at: string;
   updated_at: string;
   deactivated_at: string | null;
+  /** Bank or institution the account belongs to (thc.institutions). */
+  institution_id?: string | null;
 }
 
 export type Account = UserAccount;
+
+/** A bank or other institution: user_id null = shared catalog. */
+export interface Institution {
+  id: string;
+  user_id: string | null;
+  name: string;
+  short_name: string | null;
+  code: string | null;
+  color: string | null;
+}
 
 export interface AccountCreateFormData {
   identification: string;
