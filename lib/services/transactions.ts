@@ -148,7 +148,8 @@ export const transactionService = {
       file_content: request.fileContent,
       file_name: request.fileName,
       file_format: request.fileFormat,
-      account_id: request.accountId,
+      // Without it the server picks the account from the statement.
+      ...(request.accountId ? { account_id: request.accountId } : {}),
     };
 
     const response = await api.post<ImportResult>(
@@ -156,5 +157,16 @@ export const transactionService = {
       snakeCaseRequest,
     );
     return response.data;
+  },
+
+  /** Links an OFX statement (by its account_ref hash) to the chosen account. */
+  async rememberOfxAccount(
+    accountId: string,
+    accountRef: string,
+  ): Promise<void> {
+    await api.post("/transactions/import/account-ref", {
+      account_id: accountId,
+      account_ref: accountRef,
+    });
   },
 };

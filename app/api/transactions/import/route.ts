@@ -3,13 +3,20 @@ import { createErrorResponse, createSuccessResponse } from "@/lib/api/handlers";
 import { requireAuth } from "@/lib/api/auth";
 import { BadRequestAlertException } from "@/lib/api/errors";
 import { Ofx } from "ofx-data-extractor";
+import { ofxAccountRef } from "@/lib/ofx-account-ref";
 import { ofxTransactedAt } from "@/lib/ofx-date";
 import {
   assertAccountsOwned,
   findDuplicates,
   normalizeFitId,
 } from "@/lib/ofx-import-dedup";
+import {
+  type MatchableAccount,
+  matchAccount,
+  readStatementIdentity,
+} from "@/lib/ofx-statement";
 import { createClient } from "@/lib/supabase/server";
+import type { OfxDetection } from "@/lib/types";
 
 // Type definitions for OFX data structure
 interface OfxRawTransaction {
@@ -102,11 +109,13 @@ interface ParseOfxResponse {
     duplicateRecords: number;
   };
   errors: string[];
+  detection: OfxDetection;
 }
 
 interface RequestBody {
   file_content: string;
-  account_id: string;
+  /** Optional: without it the account is picked from the statement. */
+  account_id?: string;
   file_name?: string;
   file_format?: string;
 }
@@ -302,6 +311,77 @@ function extractCurrency(data: OfxData): string | undefined {
   return undefined;
 }
 
+type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+interface AccountRow {
+  id: string;
+  kind: string | null;
+  ofx_account_ref: string | null;
+  institutions: { code: string | null } | { code: string | null }[] | null;
+}
+
+/**
+ * Reads the statement's bank, type and account and picks the user's account.
+ * The account number is hashed here and never returned or logged.
+ */
+async function detectAccount(
+  supabase: SupabaseClient,
+  userId: string,
+  data: OfxData,
+  requestedAccountId: string | null,
+): Promise<OfxDetection> {
+  const identity = readStatementIdentity(data);
+  const ref = ofxAccountRef(userId, identity);
+  const base = {
+    statement: identity.statement,
+    bank_code: identity.bankCode,
+    account_ref: ref,
+  };
+
+  if (requestedAccountId) {
+    await assertAccountsOwned(supabase, [requestedAccountId], userId);
+    return {
+      ...base,
+      match: {
+        reason: "chosen",
+        account_id: requestedAccountId,
+        candidate_ids: [requestedAccountId],
+      },
+    };
+  }
+
+  // Active accounts only: a ref left on an archived account never matches.
+  const { data: rows, error } = await supabase
+    .from("user_accounts")
+    .select("id, kind, ofx_account_ref, institutions(code)")
+    .eq("user_id", userId)
+    .is("deactivated_at", null);
+  if (error) throw error;
+
+  const accounts: MatchableAccount[] = ((rows ?? []) as AccountRow[]).map(
+    (row) => {
+      const institution = Array.isArray(row.institutions)
+        ? row.institutions[0]
+        : row.institutions;
+      return {
+        id: row.id,
+        kind: row.kind,
+        institutionCode: institution?.code ?? null,
+        ofxAccountRef: row.ofx_account_ref,
+      };
+    },
+  );
+  const match = matchAccount(identity, ref, accounts);
+  return {
+    ...base,
+    match: {
+      reason: match.reason,
+      account_id: match.accountId,
+      candidate_ids: match.candidateIds,
+    },
+  };
+}
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     // Authentication
@@ -318,9 +398,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    if (!body?.account_id) {
+    if (body.account_id !== undefined && typeof body.account_id !== "string") {
       throw new BadRequestAlertException(
-        "Request body with account_id is required",
+        "account_id must be a string",
         "appTransaction",
         "invalidrequest",
       );
@@ -360,6 +440,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    // Which account is this statement for? An explicit account_id wins;
+    // otherwise the remembered or only fitting account (never a guess).
+    const supabase = await createClient();
+    const detection = await detectAccount(
+      supabase,
+      userId,
+      data,
+      body.account_id || null,
+    );
+    const accountId = detection.match.account_id;
+
     // Extract raw transactions
     const rawTransactions = extractTransactions(data);
     const currency = extractCurrency(data);
@@ -375,6 +466,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             duplicateRecords: 0,
           },
           errors: ["No transactions found in OFX file"],
+          detection,
         } as ParseOfxResponse,
         200,
       );
@@ -394,7 +486,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
         const transaction = transformTransaction(
           rawTxn,
-          body.account_id || "",
+          accountId ?? "",
           currency,
         );
         transactions.push(transaction);
@@ -408,10 +500,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // Mark rows already imported into this account so the preview can show
     // them. The bulk route re-checks on import; this is only informational.
+    // With no account yet, the client asks again once the user picks one.
     let duplicateRecords = 0;
-    if (transactions.length > 0) {
-      const supabase = await createClient();
-      await assertAccountsOwned(supabase, [body.account_id], userId);
+    if (transactions.length > 0 && accountId) {
       const flags = await findDuplicates(
         supabase,
         transactions.map((t) => ({
@@ -439,6 +530,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         duplicateRecords,
       },
       errors,
+      detection,
     };
 
     return createSuccessResponse(result, 200);

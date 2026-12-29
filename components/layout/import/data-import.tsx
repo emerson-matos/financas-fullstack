@@ -26,15 +26,20 @@ import {
 import { useAccounts } from "@/hooks/use-accounts";
 import { useCategories } from "@/hooks/use-categories";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { institutionLabel, useInstitutions } from "@/hooks/use-institutions";
 import {
   useBulkCreateTransactions,
   useParseFileImport,
+  useRememberOfxAccount,
 } from "@/hooks/use-transactions";
 import type {
   Category,
   CreateTransactionRequest,
   ImportResult,
+  Institution,
+  OfxStatementType,
   ParsedTransaction,
+  UserAccount,
 } from "@/lib/types";
 import { transactionKindLabels } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -83,27 +88,88 @@ export function toImportRow(
   };
 }
 
-interface FileInfo {
+/** One uploaded OFX file and the account its rows go to. */
+export interface FileImport {
+  key: string;
   name: string;
   content: string;
-  bank?: string;
+  result: ImportResult;
+  /** The account picked for this file, or "" while the user must choose. */
+  accountId: string;
+  /** Show every account in the picker, not only the matching ones. */
+  showAll: boolean;
+  /** Re-reading the file for the newly picked account. */
+  reparsing: boolean;
+  /** The account the server flagged duplicates for, if any. */
+  checkedAccountId: string | null;
 }
 
-// Bank detection
-const detectBank = (content: string): string | undefined => {
-  if (content.includes("<BANKID>0260") || content.includes("<FID>260")) {
-    return "Nubank";
+/** Duplicate flags are only known for the account the server checked. */
+export function duplicatesKnown(file: FileImport): boolean {
+  return !!file.accountId && file.checkedAccountId === file.accountId;
+}
+
+/**
+ * Every row with its file's current account and the chosen category. A
+ * duplicate flag counts only once the server checked that same account.
+ */
+export function reviewRows(
+  files: FileImport[],
+  categoryId: string,
+): ImportRow[] {
+  return files.flatMap((file) =>
+    file.result.transactions.map((t) => ({
+      ...toImportRow(t, file.accountId, categoryId),
+      duplicate: duplicatesKnown(file) ? t.duplicate : false,
+    })),
+  );
+}
+
+/** Rows to send to the bulk route: those whose file has an account. */
+export function rowsForImport(
+  files: FileImport[],
+  categoryId: string,
+): ImportRow[] {
+  return reviewRows(
+    files.filter((f) => f.accountId),
+    categoryId,
+  );
+}
+
+/**
+ * Statements to link to their account after a successful import: only when
+ * the user picked the account (not already remembered), and never when two
+ * files with the same statement went to different accounts.
+ */
+export function refsToRemember(
+  files: FileImport[],
+): { accountId: string; accountRef: string }[] {
+  const byRef = new Map<string, Set<string>>();
+  for (const file of files) {
+    const ref = file.result.detection?.account_ref;
+    if (!ref || !file.accountId) continue;
+    const accounts = byRef.get(ref) ?? new Set<string>();
+    accounts.add(file.accountId);
+    byRef.set(ref, accounts);
   }
-  if (content.includes("<BANKID>0341") || content.includes("<FID>0341")) {
-    return "Itaú";
+  const out: { accountId: string; accountRef: string }[] = [];
+  for (const [ref, accounts] of byRef) {
+    if (accounts.size !== 1) continue;
+    const [accountId] = accounts;
+    const alreadyLinked = files.some(
+      (f) =>
+        f.result.detection?.account_ref === ref &&
+        f.result.detection.match.reason === "remembered" &&
+        f.result.detection.match.account_id === accountId,
+    );
+    if (!alreadyLinked) out.push({ accountId, accountRef: ref });
   }
-  if (content.includes("<BANKID>0033") || content.includes("<FID>033")) {
-    return "Santander";
-  }
-  if (content.includes("<BANKID>0237") || content.includes("<FID>237")) {
-    return "Bradesco";
-  }
-  return undefined;
+  return out;
+}
+
+const statementLabels: Record<OfxStatementType, string> = {
+  BANK: "Extrato de conta",
+  CREDIT_CARD: "Fatura do cartão",
 };
 
 // Statistics Card Component
@@ -131,27 +197,94 @@ function StatCard({
   );
 }
 
-// File List Component
-function FileList({ files }: { files: FileInfo[] }) {
+// Account picker for one file
+function FileAccountPicker({
+  file,
+  accounts,
+  institutions,
+  onPick,
+  onShowAll,
+}: {
+  file: FileImport;
+  accounts: UserAccount[];
+  institutions: Institution[];
+  onPick: (accountId: string) => void;
+  onShowAll: () => void;
+}) {
+  const detection = file.result.detection;
+  const match = detection?.match;
+  const bank = detection?.bank_code
+    ? institutions.find((i) => i.code === detection.bank_code)
+    : undefined;
+
+  const narrowed =
+    !file.showAll &&
+    match &&
+    match.reason !== "none" &&
+    match.reason !== "chosen";
+  const options = narrowed
+    ? accounts.filter(
+        (a) => match.candidate_ids.includes(a.id) || a.id === file.accountId,
+      )
+    : accounts;
+
+  let hint: string | null = null;
+  if (!file.accountId) {
+    hint =
+      match?.reason === "several" && !file.showAll
+        ? `Encontrei ${match.candidate_ids.length} contas desse banco. Escolha qual é.`
+        : "Não reconheci a conta deste arquivo. Escolha uma.";
+  } else if (
+    match?.reason === "remembered" &&
+    file.accountId === match.account_id
+  ) {
+    hint = "Mesma conta da última importação deste extrato.";
+  }
+
   return (
-    <div className="mb-6">
-      <div className="flex items-center gap-2 mb-3">
+    <div className="space-y-2 rounded-md border p-3" data-testid="import-file">
+      <div className="flex flex-wrap items-center gap-2">
         <FileText className="h-4 w-4" />
-        <span className="font-semibold">
-          {files.length} arquivo{files.length !== 1 ? "s" : ""} selecionado
-          {files.length !== 1 ? "s" : ""}
-        </span>
+        <Badge variant="outline">{file.name}</Badge>
+        <Badge variant="secondary">
+          {bank ? institutionLabel(bank) : "Banco não reconhecido"}
+        </Badge>
+        {detection && (
+          <Badge variant="secondary">
+            {statementLabels[detection.statement]}
+          </Badge>
+        )}
       </div>
-      <div className="flex flex-wrap gap-2">
-        {files.map((file, idx) => (
-          <div
-            key={idx}
-            className="flex items-center gap-2 p-2 bg-secondary rounded-md"
+      <Select
+        value={file.accountId}
+        onValueChange={onPick}
+        disabled={file.reparsing}
+      >
+        <SelectTrigger aria-label={`Conta para ${file.name}`}>
+          <SelectValue placeholder="Selecione uma conta" />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((account) => (
+            <SelectItem key={account.id} value={account.id}>
+              {account.identification}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        {hint && <span>{hint}</span>}
+        {narrowed && (
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto p-0"
+            onClick={onShowAll}
           >
-            <Badge variant="outline">{file.name}</Badge>
-            {file.bank && <Badge variant="secondary">{file.bank}</Badge>}
-          </div>
-        ))}
+            Ver todas as contas
+          </Button>
+        )}
+        {file.reparsing && <span>Conferindo duplicadas...</span>}
       </div>
     </div>
   );
@@ -259,109 +392,90 @@ export function ReviewTable({
 // Main Component
 export function DataImport() {
   const [currentStep, setCurrentStep] = useState<ImportStep>("upload");
-  const [files, setFiles] = useState<FileInfo[]>([]);
-  const [selectedAccountId, setSelectedAccountId] = useState<string>("");
+  const [files, setFiles] = useState<FileImport[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(
     "c0000000-0000-0000-0000-000000000002", // Default to "Desconhecido"
   );
-  const [transactions, setTransactions] = useState<ImportRow[]>([]);
-  const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const { data: accountsData } = useAccounts({ sort: ["identification,asc"] });
+  const { data: institutionsData } = useInstitutions();
   const { data: categoriesData } = useCategories();
   const parseFileMutation = useParseFileImport();
   const importMutation = useBulkCreateTransactions();
+  const rememberMutation = useRememberOfxAccount();
   const isMobile = useIsMobile();
 
+  const transactions = rowsForImport(files, selectedCategoryId);
   const duplicateCount = transactions.filter((t) => t.duplicate).length;
   const newCount = transactions.length - duplicateCount;
+  const filesWithRows = files.filter((f) => f.result.transactions.length > 0);
+  const missingAccount = filesWithRows.some((f) => !f.accountId);
+  const reparsing = files.some((f) => f.reparsing);
+  const allRows = files.reduce((n, f) => n + f.result.transactions.length, 0);
+  const stats = files.reduce(
+    (acc, f) => ({
+      total: acc.total + f.result.statistics.totalRecords,
+      ok: acc.ok + f.result.statistics.successfulRecords,
+      failed: acc.failed + f.result.statistics.failedRecords,
+    }),
+    { total: 0, ok: 0, failed: 0 },
+  );
+  const errors = files.flatMap((f) => f.result.errors);
 
   const reset = () => {
     setCurrentStep("upload");
     setFiles([]);
-    setTransactions([]);
-    setSelectedAccountId("");
-    setImportResult(null);
     setIsProcessing(false);
   };
 
-  const processFiles = async (filesToProcess: File[]) => {
-    if (!selectedAccountId) {
-      toast.error("Por favor, selecione uma conta antes de fazer upload.");
-      return;
-    }
+  const updateFile = (key: string, change: Partial<FileImport>) => {
+    setFiles((current) =>
+      current.map((f) => (f.key === key ? { ...f, ...change } : f)),
+    );
+  };
 
+  const processFiles = async (filesToProcess: File[]) => {
     setIsProcessing(true);
 
     try {
-      // Parse all files
-      const fileInfos: FileInfo[] = [];
-      const allTransactionsToCreate: ImportRow[] = [];
-      const allParsedTransactions: ParsedTransaction[] = []; // New array to collect all ParsedTransactions
-      let totalSuccess = 0;
-      let totalFailed = 0;
-      const allErrors: string[] = [];
+      const parsed: FileImport[] = [];
+      let failed = 0;
 
-      for (const file of filesToProcess) {
+      for (const [index, file] of filesToProcess.entries()) {
         const content = await file.text();
-        const bank = detectBank(content);
-
-        fileInfos.push({
-          name: file.name,
-          content,
-          bank,
-        });
-
         try {
+          // No account: the server reads the statement and picks it.
           const result = await parseFileMutation.mutateAsync({
             fileContent: content,
             fileName: file.name,
             fileFormat: "ofx",
-            accountId: selectedAccountId,
           });
-
-          // Collect all ParsedTransactions
-          allParsedTransactions.push(...result.transactions);
-
-          const mappedTransactionsForCreation = result.transactions.map((t) =>
-            toImportRow(t, selectedAccountId, selectedCategoryId),
-          );
-
-          allTransactionsToCreate.push(...mappedTransactionsForCreation);
-          totalSuccess += result.statistics.successfulRecords;
-          totalFailed += result.statistics.failedRecords;
-          allErrors.push(...result.errors);
+          parsed.push({
+            key: `${index}-${file.name}`,
+            name: file.name,
+            content,
+            result,
+            accountId: result.detection?.match.account_id ?? "",
+            showAll: false,
+            reparsing: false,
+            checkedAccountId: result.detection?.match.account_id ?? null,
+          });
         } catch (error) {
           console.error(`Failed to parse ${file.name}:`, error);
           toast.error(`Falha ao processar ${file.name}`);
-          totalFailed += 1;
+          failed += 1;
         }
       }
 
-      setFiles(fileInfos);
-      setTransactions(allTransactionsToCreate);
-      setImportResult({
-        transactions: allParsedTransactions, // Use allParsedTransactions for ImportResult
-        statistics: {
-          totalRecords: totalSuccess + totalFailed,
-          successfulRecords: totalSuccess,
-          failedRecords: totalFailed,
-          duplicateRecords: allTransactionsToCreate.filter((t) => t.duplicate)
-            .length,
-        },
-        errors: allErrors,
-      });
-
-      if (allTransactionsToCreate.length > 0) {
+      const rows = parsed.reduce((n, f) => n + f.result.transactions.length, 0);
+      if (rows > 0) {
+        setFiles(parsed);
         setCurrentStep("review");
-        const duplicates = allTransactionsToCreate.filter(
-          (t) => t.duplicate,
-        ).length;
         toast.success(
-          duplicates > 0
-            ? `${allTransactionsToCreate.length} transações prontas para revisão (${duplicates} já importadas)`
-            : `${allTransactionsToCreate.length} transações prontas para revisão`,
+          `${rows} transações prontas para revisão${
+            failed > 0 ? ` (${failed} arquivo(s) com erro)` : ""
+          }`,
         );
       } else {
         toast.error("Nenhuma transação encontrada nos arquivos");
@@ -371,6 +485,38 @@ export function DataImport() {
       toast.error("Erro ao processar arquivos");
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  /** The user picked an account: re-read the file to flag its duplicates. */
+  const pickAccount = async (file: FileImport, accountId: string) => {
+    if (accountId === file.accountId) return;
+    updateFile(file.key, { accountId, reparsing: true });
+    try {
+      const result = await parseFileMutation.mutateAsync({
+        fileContent: file.content,
+        fileName: file.name,
+        fileFormat: "ofx",
+        accountId,
+      });
+      // Keep what the server first detected (options, hints, whether it was
+      // remembered); take the rows and duplicate flags for this account.
+      setFiles((current) =>
+        current.map((f) =>
+          f.key === file.key && f.accountId === accountId
+            ? {
+                ...f,
+                reparsing: false,
+                checkedAccountId: accountId,
+                result: { ...result, detection: f.result.detection },
+              }
+            : f,
+        ),
+      );
+    } catch (error) {
+      console.error(error);
+      toast.error(`Falha ao conferir ${file.name} nessa conta`);
+      updateFile(file.key, { accountId: "", reparsing: false });
     }
   };
 
@@ -420,12 +566,13 @@ export function DataImport() {
         },
     maxFiles: 10,
     multiple: true,
-    disabled: !selectedAccountId || isProcessing,
+    disabled: isProcessing,
   });
 
   const handleConfirmImport = () => {
+    const toRemember = refsToRemember(files);
     importMutation.mutate(transactions, {
-      onSuccess: (result) => {
+      onSuccess: async (result) => {
         const count = result?.count ?? 0;
         const skipped = result?.skipped ?? 0;
         if (skipped > 0) {
@@ -433,6 +580,18 @@ export function DataImport() {
         } else {
           toast.success("Transações importadas com sucesso!");
         }
+        // Remember the picks before leaving, so the next import of these
+        // statements picks the same accounts. The import already succeeded,
+        // so a failure here is only logged.
+        await Promise.allSettled(
+          toRemember.map((link) => rememberMutation.mutateAsync(link)),
+        ).then((results) => {
+          for (const r of results) {
+            if (r.status === "rejected") {
+              console.warn("Could not remember the OFX account", r.reason);
+            }
+          }
+        });
         reset();
       },
       onError: (error) => {
@@ -448,27 +607,6 @@ export function DataImport() {
         <CardTitle>Importar Transações</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Account Selection */}
-        <div className="space-y-2">
-          <label className="text-sm font-medium">Conta de Destino</label>
-          <Select
-            value={selectedAccountId}
-            onValueChange={setSelectedAccountId}
-            disabled={currentStep === "review"}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione uma conta" />
-            </SelectTrigger>
-            <SelectContent>
-              {accountsData?.map((account) => (
-                <SelectItem key={account.id} value={account.id}>
-                  {account.identification}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
         {/* Category Selection */}
         <div className="space-y-2">
           <label className="text-sm font-medium">Categoria Padrão</label>
@@ -492,82 +630,73 @@ export function DataImport() {
 
         {/* Upload Step */}
         {currentStep === "upload" && (
-          <>
-            <div
-              {...getRootProps()}
-              className={cn(
-                "border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors space-y-4",
-                !selectedAccountId
-                  ? "border-gray-200 bg-gray-50 cursor-not-allowed opacity-50"
-                  : isDragActive
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:border-primary/50",
-              )}
-            >
-              <input {...getInputProps()} />
-              <div className="flex justify-center">
-                <Upload
-                  className={cn(
-                    "h-16 w-16",
-                    selectedAccountId ? "text-primary" : "text-gray-400",
-                  )}
-                />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-xl font-semibold">
-                  {!selectedAccountId
-                    ? "Selecione uma conta primeiro"
-                    : isDragActive
-                      ? "Solte os arquivos aqui"
-                      : isMobile
-                        ? "Toque para selecionar arquivos OFX"
-                        : "Arraste arquivos OFX ou clique para selecionar"}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  Suporte para múltiplos arquivos • Formato: .ofx
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Bancos suportados: Nubank, Itaú, Santander, Bradesco
-                </p>
-              </div>
-              {selectedAccountId && !isProcessing && (
-                <Button size="lg" type="button">
-                  <Upload className="mr-2 h-4 w-4" />
-                  Selecionar Arquivos
-                </Button>
-              )}
-              {isProcessing && (
-                <div className="flex items-center justify-center gap-2 text-primary">
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" />
-                  <span>Processando...</span>
-                </div>
-              )}
+          <div
+            {...getRootProps()}
+            className={cn(
+              "border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors space-y-4",
+              isDragActive
+                ? "border-primary bg-primary/5"
+                : "border-border hover:border-primary/50",
+            )}
+          >
+            <input {...getInputProps()} />
+            <div className="flex justify-center">
+              <Upload className="h-16 w-16 text-primary" />
             </div>
-          </>
+            <div className="space-y-2">
+              <h3 className="text-xl font-semibold">
+                {isDragActive
+                  ? "Solte os arquivos aqui"
+                  : isMobile
+                    ? "Toque para selecionar arquivos OFX"
+                    : "Arraste arquivos OFX ou clique para selecionar"}
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                Suporte para múltiplos arquivos • Formato: .ofx
+              </p>
+              <p className="text-xs text-muted-foreground">
+                A conta de cada arquivo é escolhida pelo banco e pelo tipo do
+                extrato. Você confere antes de importar.
+              </p>
+            </div>
+            {!isProcessing && (
+              <Button size="lg" type="button">
+                <Upload className="mr-2 h-4 w-4" />
+                Selecionar Arquivos
+              </Button>
+            )}
+            {isProcessing && (
+              <div className="flex items-center justify-center gap-2 text-primary">
+                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary" />
+                <span>Processando...</span>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Review Step */}
-        {currentStep === "review" && importResult && (
+        {currentStep === "review" && (
           <div className="space-y-6">
-            <FileList files={files} />
+            {/* One account per file */}
+            <div className="space-y-3">
+              <h3 className="font-semibold">Conta de cada arquivo</h3>
+              {files.map((file) => (
+                <FileAccountPicker
+                  key={file.key}
+                  file={file}
+                  accounts={accountsData ?? []}
+                  institutions={institutionsData ?? []}
+                  onPick={(accountId) => void pickAccount(file, accountId)}
+                  onShowAll={() => updateFile(file.key, { showAll: true })}
+                />
+              ))}
+            </div>
 
             {/* Statistics */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <StatCard
-                value={importResult.statistics.totalRecords}
-                label="Total"
-                variant="default"
-              />
-              <StatCard
-                value={importResult.statistics.successfulRecords}
-                label="Sucesso"
-                variant="success"
-              />
-              <StatCard
-                value={importResult.statistics.failedRecords}
-                label="Erros"
-                variant="error"
-              />
+              <StatCard value={stats.total} label="Total" variant="default" />
+              <StatCard value={stats.ok} label="Sucesso" variant="success" />
+              <StatCard value={stats.failed} label="Erros" variant="error" />
               <StatCard
                 value={duplicateCount}
                 label="Duplicadas"
@@ -587,15 +716,15 @@ export function DataImport() {
             )}
 
             {/* Errors */}
-            {importResult.errors.length > 0 && (
+            {errors.length > 0 && (
               <Alert>
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
                   <div className="font-semibold mb-2">
-                    {importResult.errors.length} erro(s) encontrado(s):
+                    {errors.length} erro(s) encontrado(s):
                   </div>
                   <ul className="list-disc list-inside space-y-1 text-sm">
-                    {importResult.errors.map((error, index) => (
+                    {errors.map((error, index) => (
                       <li key={index}>{error}</li>
                     ))}
                   </ul>
@@ -606,10 +735,10 @@ export function DataImport() {
             {/* Transactions Table */}
             <div>
               <h3 className="text-lg font-semibold mb-4">
-                Transações a Importar ({transactions.length})
+                Transações a Importar ({allRows})
               </h3>
               <ReviewTable
-                transactions={transactions}
+                transactions={reviewRows(files, selectedCategoryId)}
                 categories={categoriesData}
               />
             </div>
@@ -621,13 +750,20 @@ export function DataImport() {
               </Button>
               <Button
                 onClick={handleConfirmImport}
-                disabled={importMutation.isPending || newCount === 0}
+                disabled={
+                  importMutation.isPending ||
+                  missingAccount ||
+                  reparsing ||
+                  newCount === 0
+                }
               >
                 {importMutation.isPending
                   ? "Importando..."
-                  : newCount === 0
-                    ? "Nenhuma transação nova"
-                    : `Importar ${newCount} Transações`}
+                  : missingAccount
+                    ? "Escolha a conta de cada arquivo"
+                    : newCount === 0
+                      ? "Nenhuma transação nova"
+                      : `Importar ${newCount} Transações`}
               </Button>
             </div>
           </div>

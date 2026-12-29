@@ -151,3 +151,164 @@ describe("POST /api/transactions/import", () => {
     expect(response.status).toBe(403);
   });
 });
+
+describe("POST /api/transactions/import without account_id", () => {
+  const ACCT = "00000-7";
+  const statement = (bankId: string) => `OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+
+<OFX>
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<TRNUID>1
+<STMTRS>
+<CURDEF>BRL
+<BANKACCTFROM>
+<BANKID>${bankId}
+<ACCTID>${ACCT}
+<ACCTTYPE>CHECKING
+</BANKACCTFROM>
+<BANKTRANLIST>
+<STMTTRN>
+<TRNTYPE>DEBIT
+<DTPOSTED>20261201
+<TRNAMT>-10.00
+<FITID>fit-1
+<MEMO>Compra 1
+</STMTTRN>
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+</OFX>`;
+
+  const account = (
+    id: string,
+    kind: string,
+    code: string | null,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    id,
+    user_id: "user-123",
+    kind,
+    ofx_account_ref: null,
+    deactivated_at: null,
+    institutions: code ? { code } : null,
+    ...extra,
+  });
+
+  async function detect(content: string) {
+    const request = new NextRequest(
+      "http://localhost/api/transactions/import",
+      { method: "POST", body: JSON.stringify({ file_content: content }) },
+    );
+    const response = await POST(request);
+    return { status: response.status, raw: await response.clone().text(), body: (await response.json()).data };
+  }
+
+  it("preselects the only account of that type at the bank and flags duplicates", async () => {
+    db = createFakeSupabase({
+      user_accounts: [
+        account("nu-conta", "CHECKING", "260"),
+        account("nu-cartao", "CREDIT_CARD", "260"),
+        account("itau", "CHECKING", "341"),
+      ],
+      transactions: [
+        {
+          account_id: "nu-conta",
+          fit_id: "fit-1",
+          transacted_at: "2026-12-01T03:00:00Z",
+          amount: -10,
+          name: "Compra 1",
+        },
+      ],
+    });
+
+    const { status, body, raw } = await detect(statement("0260"));
+
+    expect(status).toBe(200);
+    expect(body.detection).toMatchObject({
+      statement: "BANK",
+      bank_code: "260",
+      match: { reason: "single", account_id: "nu-conta" },
+    });
+    expect(body.detection.account_ref).toMatch(/^[0-9a-f]{64}$/);
+    expect(body.transactions[0].duplicate).toBe(true);
+    // The account number never goes back to the browser.
+    expect(raw).not.toContain(ACCT);
+    expect(raw).not.toContain("000007");
+  });
+
+  it("lists several fitting accounts and leaves the choice to the user", async () => {
+    db = createFakeSupabase({
+      user_accounts: [
+        account("nu-1", "CHECKING", "260"),
+        account("nu-2", "CHECKING", "260"),
+      ],
+      transactions: [],
+    });
+
+    const { body } = await detect(statement("0260"));
+
+    expect(body.detection.match).toEqual({
+      reason: "several",
+      account_id: null,
+      candidate_ids: ["nu-1", "nu-2"],
+    });
+    expect(body.transactions).toHaveLength(1);
+    expect(body.transactions[0].duplicate).toBeUndefined();
+  });
+
+  it("uses the remembered account and skips archived ones", async () => {
+    // First learn the ref the route computes for this statement.
+    db = createFakeSupabase({ user_accounts: [], transactions: [] });
+    const ref = (await detect(statement("0260"))).body.detection.account_ref;
+
+    db = createFakeSupabase({
+      user_accounts: [
+        account("old", "CHECKING", "260", {
+          ofx_account_ref: ref,
+          deactivated_at: "2026-12-01T00:00:00Z",
+        }),
+        account("nu-1", "CHECKING", "260"),
+        account("nu-2", "CHECKING", "260", { ofx_account_ref: ref }),
+      ],
+      transactions: [],
+    });
+
+    const { body } = await detect(statement("0260"));
+
+    expect(body.detection.match).toMatchObject({
+      reason: "remembered",
+      account_id: "nu-2",
+    });
+  });
+
+  it("finds no account for an unknown bank", async () => {
+    db = createFakeSupabase({
+      user_accounts: [account("nu-1", "CHECKING", "260")],
+      transactions: [],
+    });
+
+    const { body } = await detect(statement("9999"));
+
+    expect(body.detection).toMatchObject({
+      bank_code: null,
+      match: { reason: "none", account_id: null, candidate_ids: [] },
+    });
+  });
+
+  it("only looks at the user's own accounts", async () => {
+    db = createFakeSupabase({
+      user_accounts: [
+        account("theirs", "CHECKING", "260", { user_id: "someone-else" }),
+      ],
+      transactions: [],
+    });
+
+    const { body } = await detect(statement("0260"));
+
+    expect(body.detection.match.reason).toBe("none");
+  });
+});

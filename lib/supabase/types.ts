@@ -750,6 +750,7 @@ export type Database = {
           institution_id: string | null
           kind: string | null
           last_modified_by: string | null
+          ofx_account_ref: string | null
           updated_at: string | null
           user_id: string | null
         }
@@ -767,6 +768,7 @@ export type Database = {
           institution_id?: string | null
           kind?: string | null
           last_modified_by?: string | null
+          ofx_account_ref?: string | null
           updated_at?: string | null
           user_id?: string | null
         }
@@ -784,6 +786,7 @@ export type Database = {
           institution_id?: string | null
           kind?: string | null
           last_modified_by?: string | null
+          ofx_account_ref?: string | null
           updated_at?: string | null
           user_id?: string | null
         }

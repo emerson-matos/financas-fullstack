@@ -13,6 +13,8 @@ import {
 
 // Regression: re-importing the same OFX file duplicated every row. The bank's
 // FITID now identifies a row; a second import must flag both as duplicates.
+// The account is picked per file: bank 9999 is unknown, so the first import
+// asks for it, and the second import remembers it from the account number.
 test.describe.configure({ mode: "serial" });
 
 const accountName = uniqueName("Conta OFX");
@@ -21,6 +23,8 @@ let accountId: string | undefined;
 /** A tiny synthetic statement with two FITIDs. No real bank data. */
 function syntheticOfx(): Buffer {
   const fitBase = runId().replace(/\D/g, "");
+  // Per-run account number, so a crashed run's remembered link never matches.
+  const acctId = `E2E${fitBase}`;
   const day = "20261201";
   const memo = (n: number) => `${runId()} OFX ${n}`;
   return Buffer.from(
@@ -40,7 +44,7 @@ function syntheticOfx(): Buffer {
       `<DTSERVER>${day}000000[-3:BRT]<LANGUAGE>POR</SONRS></SIGNONMSGSRSV1>`,
       "<BANKMSGSRSV1><STMTTRNRS><TRNUID>1<STATUS><CODE>0<SEVERITY>INFO</STATUS>",
       "<STMTRS><CURDEF>BRL",
-      "<BANKACCTFROM><BANKID>9999<ACCTID>00000-0<ACCTTYPE>CHECKING</BANKACCTFROM>",
+      `<BANKACCTFROM><BANKID>9999<ACCTID>${acctId}<ACCTTYPE>CHECKING</BANKACCTFROM>`,
       "<BANKTRANLIST>",
       `<DTSTART>${day}000000[-3:BRT]`,
       `<DTEND>${day}235959[-3:BRT]`,
@@ -88,11 +92,6 @@ async function uploadStatement(page: Page) {
   await openApp(page);
   await clickSidebar(page, "Importar");
   await page.waitForURL(/\/dashboard\/import$/);
-  await page
-    .getByRole("combobox")
-    .filter({ hasText: "Selecione uma conta" })
-    .click();
-  await page.getByRole("option", { name: accountName }).click();
 
   const parsed = waitForApi(page, "POST", /^\/api\/transactions\/import$/);
   const chooser = page.waitForEvent("filechooser");
@@ -108,23 +107,42 @@ async function uploadStatement(page: Page) {
   await expect(
     page.getByRole("heading", { name: "Transações a Importar (2)" }),
   ).toBeVisible();
+  return page.getByRole("combobox", { name: "Conta para e2e-statement.ofx" });
 }
 
-test("importing a statement creates both rows", async ({ page }) => {
+test("importing a statement asks for the account and creates both rows", async ({
+  page,
+}) => {
   const watch = watchPage(page);
-  await uploadStatement(page);
+  const picker = await uploadStatement(page);
+  // Unknown bank: nothing is preselected and the import waits for a pick.
+  await expect(picker).toContainText("Selecione uma conta");
+  await expect(
+    page.getByRole("button", { name: "Escolha a conta de cada arquivo" }),
+  ).toBeDisabled();
+
+  const rechecked = waitForApi(page, "POST", /^\/api\/transactions\/import$/);
+  await picker.click();
+  await page.getByRole("option", { name: accountName }).click();
+  expect((await rechecked).status()).toBe(200);
   await expect(page.getByText("Duplicada", { exact: true })).toHaveCount(0);
 
   const imported = waitForApi(page, "POST", /^\/api\/transactions\/bulk$/);
+  const remembered = waitForApi(
+    page,
+    "POST",
+    /^\/api\/transactions\/import\/account-ref$/,
+  );
   await page.getByRole("button", { name: "Importar 2 Transações" }).click();
   expect((await imported).ok()).toBe(true);
+  expect((await remembered).ok()).toBe(true);
   await expect(
     page.getByText("Transações importadas com sucesso!"),
   ).toBeVisible();
   // The import page resets for the next file.
   await expect(page).toHaveURL(/\/dashboard\/import$/);
   await expect(
-    page.getByRole("combobox").filter({ hasText: "Selecione uma conta" }),
+    page.getByRole("button", { name: "Selecionar Arquivos" }),
   ).toBeVisible();
 
   const listed = await page.request.get(
@@ -141,11 +159,15 @@ test("importing a statement creates both rows", async ({ page }) => {
   expect(watch.apiErrors).toEqual([]);
 });
 
-test("re-importing the same statement flags both rows as duplicates", async ({
+test("re-importing the same statement picks the same account and flags both rows as duplicates", async ({
   page,
 }) => {
   const watch = watchPage(page);
-  await uploadStatement(page);
+  const picker = await uploadStatement(page);
+  await expect(picker).toContainText(accountName);
+  await expect(
+    page.getByText("Mesma conta da última importação deste extrato."),
+  ).toBeVisible();
 
   await expect(page.getByText("Duplicada", { exact: true })).toHaveCount(2);
   const importButton = page.getByRole("button", {
