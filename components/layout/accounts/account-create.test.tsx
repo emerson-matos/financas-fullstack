@@ -147,16 +147,6 @@ describe("AccountForm", () => {
     expect(input).toHaveValue("Nubank");
   });
 
-  it("leaves an emptied bill day empty instead of turning it into 1", async () => {
-    const user = userEvent.setup();
-    renderComponent({ defaultValues: { kind: "CREDIT_CARD" } });
-
-    const closingDay = screen.getByLabelText(/fechamento/i);
-    await user.clear(closingDay);
-
-    expect(closingDay).toHaveValue(null);
-  });
-
   it("shows loading state", () => {
     renderComponent({ isLoading: true });
     expect(

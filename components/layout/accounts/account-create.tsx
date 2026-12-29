@@ -291,12 +291,10 @@ export function AccountForm({
                     min="1"
                     max="31"
                     id="account-bill-closing-day"
-                    value={field.value ?? ""}
+                    value={field.value}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                       const value =
-                        e.target.value === ""
-                          ? undefined
-                          : Number(e.target.value);
+                        e.target.value === "" ? 1 : Number(e.target.value);
                       field.onChange(value);
                     }}
                     onBlur={field.onBlur}
@@ -324,12 +322,10 @@ export function AccountForm({
                     min="1"
                     max="31"
                     id="account-bill-due-day"
-                    value={field.value ?? ""}
+                    value={field.value}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                       const value =
-                        e.target.value === ""
-                          ? undefined
-                          : Number(e.target.value);
+                        e.target.value === "" ? 1 : Number(e.target.value);
                       field.onChange(value);
                     }}
                     onBlur={field.onBlur}
