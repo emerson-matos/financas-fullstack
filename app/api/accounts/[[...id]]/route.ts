@@ -55,15 +55,39 @@ function parseOrBadRequest<S extends z.ZodType>(
 }
 
 /**
- * Account names are unique per user (per institution and type, among active
- * accounts, once uk_user_accounts_active_name is in place). Say that plainly.
+ * Account names are unique per user, institution and type among active
+ * accounts (uk_user_accounts_active_name). Say that plainly.
  */
 function duplicateNameError(identification?: string | null): ConflictException {
   const name = identification ?? "";
   return new ConflictException(
-    `Você já tem uma conta ou cartão chamado "${name}". Use outro nome.`,
+    `Você já tem uma conta ou cartão chamado "${name}" nesse banco com esse tipo. Use outro nome.`,
     "duplicate_account",
   );
+}
+
+/**
+ * The DB trigger rejects another user's private institution with a generic
+ * error (a 500 here); check first through RLS and answer 400 instead.
+ */
+async function assertInstitutionUsable(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  institutionId: string | null | undefined,
+): Promise<void> {
+  if (!institutionId) return;
+  const { data, error } = await supabase
+    .from("institutions")
+    .select("id")
+    .eq("id", institutionId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    throw new BadRequestAlertException(
+      "Banco inválido",
+      ENTITY,
+      "invalidinstitution",
+    );
+  }
 }
 
 function rethrowDuplicate(error: unknown, identification?: string | null): never {
@@ -147,6 +171,8 @@ export async function POST(request: NextRequest) {
       parseOrBadRequest(accountCreateSchema, body),
     );
 
+    await assertInstitutionUsable(supabase, accountData.institution_id);
+
     // Create the account
     const { data: account, error: accountError } = await supabase
       .from("user_accounts")
@@ -224,6 +250,10 @@ export async function PUT(
     const data = clearCardFieldsUnlessCard(
       parseOrBadRequest(accountUpdateSchema, await readJsonBody(request)),
     );
+
+    if (data.institution_id) {
+      await assertInstitutionUsable(await createClient(), data.institution_id);
+    }
 
     let account;
     try {

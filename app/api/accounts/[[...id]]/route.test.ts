@@ -25,6 +25,7 @@ const mockSupabase = {
   order: vi.fn().mockReturnThis(),
   range: vi.fn().mockResolvedValue({ data: [], error: null, count: 0 }),
   single: mockSingle,
+  maybeSingle: vi.fn(),
 };
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue(mockSupabase),
@@ -381,5 +382,103 @@ describe("DELETE /api/accounts/:id — account in use", () => {
 
     expect(res.status).toBe(409);
     expect((await res.json()).errorKey).toBe("account_has_transactions");
+  });
+});
+
+const NUBANK_ID = "3f1c2a4e-8b7d-4c1a-9e2f-6a5b4c3d2e1f";
+
+describe("accounts and banks", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSupabase.from.mockReturnThis();
+    mockSupabase.select.mockReturnThis();
+    mockSupabase.insert.mockReturnThis();
+    mockSupabase.eq.mockReturnThis();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("creates an account linked to a bank the user can see", async () => {
+    mockSupabase.maybeSingle.mockResolvedValueOnce({ data: { id: NUBANK_ID }, error: null });
+    mockSingle
+      .mockResolvedValueOnce({ data: { id: "acc-5", currency: "BRL" }, error: null })
+      .mockResolvedValueOnce({ data: { id: "acc-5" }, error: null });
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "Nubank Conta",
+        kind: "CHECKING",
+        institution_id: NUBANK_ID,
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(mockSupabase.from).toHaveBeenCalledWith("institutions");
+    expect(mockSupabase.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ institution_id: NUBANK_ID }),
+    );
+  });
+
+  it("answers 400 for a bank the user can't see, without inserting", async () => {
+    mockSupabase.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "Conta X",
+        kind: "CHECKING",
+        institution_id: NUBANK_ID,
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Banco inválido");
+    expect(mockSupabase.insert).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 when institution_id is not a uuid", async () => {
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "Conta X",
+        kind: "CHECKING",
+        institution_id: "x",
+      }),
+    );
+
+    expect(res.status).toBe(400);
+  });
+
+  it("checks the bank on update too", async () => {
+    mockSupabase.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+
+    const { PUT } = await import("./route");
+    const res = await PUT(
+      jsonRequest("http://localhost/api/accounts/acc-1", "PUT", {
+        institution_id: NUBANK_ID,
+      }),
+      makeParams("acc-1"),
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("lets an update clear the bank", async () => {
+    mockUpdate.mockResolvedValueOnce({ id: "acc-1" });
+
+    const { PUT } = await import("./route");
+    const res = await PUT(
+      jsonRequest("http://localhost/api/accounts/acc-1", "PUT", {
+        institution_id: null,
+      }),
+      makeParams("acc-1"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith("user_accounts", "acc-1", {
+      institution_id: null,
+      last_modified_by: "user-1",
+    });
   });
 });

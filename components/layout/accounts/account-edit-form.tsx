@@ -36,6 +36,7 @@ export function AccountEditForm({ accountId }: AccountEditFormProps) {
             credit_limit: account.credit_limit || 0,
             bill_closing_day: account.bill_closing_day || 5,
             bill_due_day: account.bill_due_day || 15,
+            institution_id: account.institution_id ?? null,
           }
         : undefined,
     [account],
@@ -56,6 +57,8 @@ export function AccountEditForm({ accountId }: AccountEditFormProps) {
           credit_limit: isCard ? values.credit_limit : undefined,
           bill_closing_day: isCard ? values.bill_closing_day : undefined,
           bill_due_day: isCard ? values.bill_due_day : undefined,
+          institution_id:
+            values.kind === "CASH" ? null : (values.institution_id ?? null),
         },
       });
       toast({

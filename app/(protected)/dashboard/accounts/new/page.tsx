@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { BackButton } from "@/components/back-button";
 import { Heading } from "@/components/heading";
@@ -20,11 +20,18 @@ export default function CreateAccountPage() {
   const { toast } = useToast();
   const createAccountMutation = useCreateAccount();
   const [isPending, startTransition] = useTransition();
+  // "Criar e adicionar outra": remount a fresh form that keeps the bank and
+  // currency, so the next account of the same bank is quick to add.
+  const [formKey, setFormKey] = useState(0);
+  const [carry, setCarry] = useState<Partial<FormValues> | undefined>();
 
   const handleSubmit = async (
     values: FormValues,
+    { addAnother }: { addAnother: boolean } = { addAnother: false },
   ): Promise<AccountFormServerErrors | void> => {
     const isCard = values.kind === "CREDIT_CARD";
+    const institutionId =
+      values.kind === "CASH" ? null : (values.institution_id ?? null);
     try {
       const newAccount = await createAccountMutation.mutateAsync({
         identification: values.identification,
@@ -35,12 +42,18 @@ export default function CreateAccountPage() {
         credit_limit: isCard ? values.credit_limit : undefined,
         bill_closing_day: isCard ? values.bill_closing_day : undefined,
         bill_due_day: isCard ? values.bill_due_day : undefined,
+        institution_id: institutionId,
       });
 
       toast({
         title: "Conta criada com sucesso",
         description: `A conta "${values.identification}" foi adicionada.`,
       });
+      if (addAnother) {
+        setCarry({ currency: values.currency, institution_id: institutionId });
+        setFormKey((key) => key + 1);
+        return;
+      }
       // Leave the form so a second click can't create a duplicate account.
       startTransition(() => {
         router.push(
@@ -78,6 +91,8 @@ export default function CreateAccountPage() {
       </div>
       <Separator />
       <AccountForm
+        key={formKey}
+        defaultValues={carry}
         onSubmit={handleSubmit}
         isLoading={isLoading}
         onClose={() => router.push("/dashboard/accounts")}

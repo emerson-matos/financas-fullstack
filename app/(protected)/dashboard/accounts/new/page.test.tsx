@@ -31,18 +31,37 @@ vi.mock("@/hooks/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
+const NUBANK_ID = "11111111-1111-4111-8111-111111111111";
+vi.mock("@/hooks/use-institutions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/use-institutions")>()),
+  useInstitutions: () => ({
+    data: [
+      { id: "22222222-2222-4222-8222-222222222222", user_id: null, name: "Itaú Unibanco", short_name: "Itaú", code: "341", color: null },
+      { id: NUBANK_ID, user_id: null, name: "Nubank", short_name: "Nubank", code: "260", color: null },
+    ],
+  }),
+}));
+
 const mockMutateAsync = vi.fn();
 const createMutation = { mutateAsync: mockMutateAsync, isPending: false };
 vi.mock("@/hooks/use-accounts", () => ({
   useCreateAccount: () => createMutation,
+  useAccounts: () => ({ data: [] }),
 }));
 
-async function fillAndSubmit(kind = "Conta Corrente") {
+async function fillAndSubmit(
+  kind = "Conta Corrente",
+  { bank, button = /^criar conta$/i }: { bank?: string; button?: RegExp } = {},
+) {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText(/identificação da conta/i), "Nubank");
   await user.click(screen.getByRole("combobox", { name: /tipo de conta/i }));
   await user.click(await screen.findByRole("option", { name: kind }));
-  await user.click(screen.getByRole("button", { name: /criar conta/i }));
+  if (bank) {
+    await user.click(screen.getByRole("combobox", { name: /banco/i }));
+    await user.click(await screen.findByRole("option", { name: bank }));
+  }
+  await user.click(screen.getByRole("button", { name: button }));
 }
 
 describe("CreateAccountPage", () => {
@@ -150,6 +169,64 @@ describe("CreateAccountPage", () => {
           description: "Não foi possível criar a conta. Tente novamente.",
         }),
       ),
+    );
+  });
+
+  it("sends the chosen bank", async () => {
+    mockMutateAsync.mockResolvedValue({ id: "acc-9" });
+    render(<CreateAccountPage />);
+
+    await fillAndSubmit("Conta Corrente", { bank: "Nubank" });
+
+    await waitFor(() =>
+      expect(mockMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ institution_id: NUBANK_ID }),
+      ),
+    );
+  });
+
+  it("sends no bank for cash, even after a bank was picked", async () => {
+    const user = userEvent.setup();
+    mockMutateAsync.mockResolvedValue({ id: "acc-9" });
+    render(<CreateAccountPage />);
+
+    // Pick a bank for a checking account first, then switch to cash: the
+    // bank stays in the form state but must not be sent.
+    await user.click(screen.getByRole("combobox", { name: /tipo de conta/i }));
+    await user.click(await screen.findByRole("option", { name: "Conta Corrente" }));
+    await user.click(screen.getByRole("combobox", { name: /banco/i }));
+    await user.click(await screen.findByRole("option", { name: "Nubank" }));
+    await user.clear(screen.getByLabelText(/identificação da conta/i));
+    await fillAndSubmit("Dinheiro");
+
+    await waitFor(() =>
+      expect(mockMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "CASH", institution_id: null }),
+      ),
+    );
+  });
+
+  it("stays on the page for the next account, keeping the bank", async () => {
+    mockMutateAsync.mockResolvedValue({ id: "acc-9" });
+    render(<CreateAccountPage />);
+
+    await fillAndSubmit("Conta Corrente", {
+      bank: "Nubank",
+      button: /criar e adicionar outra/i,
+    });
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Conta criada com sucesso" }),
+      ),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByLabelText(/identificação da conta/i)).toHaveValue(""),
+    );
+    expect(screen.getByRole("combobox", { name: /banco/i })).toHaveTextContent("Nubank");
+    expect(screen.getByRole("combobox", { name: /tipo de conta/i })).toHaveTextContent(
+      "Selecione o tipo",
     );
   });
 });

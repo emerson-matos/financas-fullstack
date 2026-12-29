@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
 import * as React from "react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+import { useAccounts } from "@/hooks/use-accounts";
+import { institutionLabel, useInstitutions } from "@/hooks/use-institutions";
+import { suggestAccountName } from "@/lib/accounts/suggest-name";
 import { accountKinds, currencies, type AccountKind } from "@/lib/constants";
+
+/** Radix Select can't hold an empty value, so "no bank" is a sentinel. */
+const NO_BANK = "none";
 
 const accountKindValues = accountKinds.map((k) => k.value) as [
   AccountKind,
@@ -46,6 +52,7 @@ const formSchema = z.object({
   credit_limit: z.number().min(0, "O limite não pode ser negativo").optional(),
   bill_closing_day: z.number().min(1).max(31).optional(),
   bill_due_day: z.number().min(1).max(31).optional(),
+  institution_id: z.string().nullable().optional(),
 });
 
 export type FormValues = z.infer<typeof formSchema>;
@@ -62,6 +69,7 @@ interface AccountFormProps {
    */
   onSubmit: (
     values: FormValues,
+    options: { addAnother: boolean },
   ) => void | AccountFormServerErrors | Promise<void | AccountFormServerErrors>;
   isLoading: boolean;
   onClose?: () => void;
@@ -87,6 +95,7 @@ export function AccountForm({
       credit_limit: 0,
       bill_closing_day: 5,
       bill_due_day: 15,
+      institution_id: null,
       ...defaultValues,
     },
   });
@@ -102,14 +111,18 @@ export function AccountForm({
         credit_limit: defaultValues.credit_limit || 0,
         bill_closing_day: defaultValues.bill_closing_day || 5,
         bill_due_day: defaultValues.bill_due_day || 15,
+        // reset() replaces every value: without this an edit drops the bank.
+        institution_id: defaultValues.institution_id ?? null,
       });
     }
   }, [defaultValues, form]);
 
   // Don't reset here: the parent navigates away on success and keeps the
   // user's input on failure so they can retry without retyping.
-  const handleSubmit = async (values: FormValues) => {
-    const serverErrors = await onSubmit(values);
+  // "Criar conta" is the form's submit (Enter included); "Criar e adicionar
+  // outra" is a plain button that runs the same validation with addAnother.
+  const submitWith = (addAnother: boolean) => async (values: FormValues) => {
+    const serverErrors = await onSubmit(values, { addAnother });
     if (serverErrors?.identification) {
       form.setError(
         "identification",
@@ -124,13 +137,123 @@ export function AccountForm({
     control: form.control,
     name: "kind",
   });
+  const institutionId = useWatch({
+    control: form.control,
+    name: "institution_id",
+  });
+  const { data: institutions } = useInstitutions();
+  // Existing accounts, so the suggestion doesn't propose a name already in use.
+  const accounts = useAccounts()?.data;
+
+  // Propose a name ("Nubank Cartão") while the user hasn't written their own:
+  // only replace the field when it's empty or still holds our last proposal.
+  // Never in edit mode, where the name is the user's.
+  const lastSuggestionRef = useRef("");
+  useEffect(() => {
+    if (isEditMode) return;
+    const bank = institutions?.find((i) => i.id === institutionId);
+    // Names are unique per bank and type among active accounts; cash has no
+    // bank.
+    const bankForName = kind === "CASH" ? null : (institutionId ?? null);
+    const taken = (accounts ?? [])
+      .filter(
+        (account) =>
+          account.kind === kind &&
+          (account.institution_id ?? null) === bankForName,
+      )
+      .map((account) => account.identification);
+    const suggestion = suggestAccountName(
+      kind,
+      bank ? institutionLabel(bank) : undefined,
+      taken,
+    );
+    const current = form.getValues("identification") ?? "";
+    if (current === "" || current === lastSuggestionRef.current) {
+      if (suggestion !== current) {
+        form.setValue("identification", suggestion, {
+          shouldValidate: false,
+          shouldDirty: false,
+        });
+        // An error about the previous name doesn't apply to the new one.
+        form.clearErrors("identification");
+      }
+      lastSuggestionRef.current = suggestion;
+    }
+  }, [isEditMode, kind, institutionId, institutions, accounts, form]);
 
   return (
     <form
-      onSubmit={form.handleSubmit(handleSubmit)}
+      onSubmit={form.handleSubmit(submitWith(false))}
       className="mb-8 space-y-8 p-4"
     >
       <FieldGroup>
+        <Controller
+          control={form.control}
+          name="kind"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="account-kind">Tipo de Conta</FieldLabel>
+              <Select onValueChange={field.onChange} value={field.value || ""}>
+                <SelectTrigger
+                  id="account-kind"
+                  aria-invalid={fieldState.invalid}
+                >
+                  <SelectValue placeholder="Selecione o tipo" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accountKinds.map((kind) => (
+                    <SelectItem key={kind.value} value={kind.value}>
+                      {kind.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldDescription>Tipo ou categoria da conta</FieldDescription>
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
+
+        {kind !== "CASH" && (
+          <Controller
+            control={form.control}
+            name="institution_id"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="account-institution">Banco</FieldLabel>
+                <Select
+                  onValueChange={(value) =>
+                    field.onChange(value === NO_BANK ? null : value)
+                  }
+                  value={field.value ?? NO_BANK}
+                >
+                  <SelectTrigger
+                    id="account-institution"
+                    aria-invalid={fieldState.invalid}
+                  >
+                    <SelectValue placeholder="Selecione o banco" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_BANK}>Sem banco</SelectItem>
+                    {institutions?.map((institution) => (
+                      <SelectItem key={institution.id} value={institution.id}>
+                        {institutionLabel(institution)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldDescription>
+                  Contas e cartões do mesmo banco ficam juntos. Seu banco não
+                  está na lista? Deixe &quot;Sem banco&quot; por enquanto.
+                </FieldDescription>
+                {fieldState.invalid && (
+                  <FieldError errors={[fieldState.error]} />
+                )}
+              </Field>
+            )}
+          />
+        )}
+
         <Controller
           control={form.control}
           name="identification"
@@ -176,33 +299,6 @@ export function AccountForm({
                 </SelectContent>
               </Select>
               <FieldDescription>Moeda principal desta conta</FieldDescription>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Controller
-          control={form.control}
-          name="kind"
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="account-kind">Tipo de Conta</FieldLabel>
-              <Select onValueChange={field.onChange} value={field.value || ""}>
-                <SelectTrigger
-                  id="account-kind"
-                  aria-invalid={fieldState.invalid}
-                >
-                  <SelectValue placeholder="Selecione o tipo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {accountKinds.map((kind) => (
-                    <SelectItem key={kind.value} value={kind.value}>
-                      {kind.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldDescription>Tipo ou categoria da conta</FieldDescription>
               {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
@@ -370,6 +466,18 @@ export function AccountForm({
               <>Criar conta</>
             )}
           </Button>
+
+          {!isEditMode && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isLoading}
+              className="flex-1"
+              onClick={form.handleSubmit(submitWith(true))}
+            >
+              Criar e adicionar outra
+            </Button>
+          )}
         </div>
       </div>
     </form>

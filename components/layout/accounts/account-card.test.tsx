@@ -144,4 +144,14 @@ describe("AccountCard", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("shows a neutral badge for an account without a type", () => {
+    render(
+      <AccountCard
+        account={{ ...mockCheckingAccount, kind: null as unknown as Account["kind"] }}
+      />,
+    );
+    expect(screen.getByText("Sem tipo")).toBeInTheDocument();
+    expect(screen.queryByText("Conta Corrente")).not.toBeInTheDocument();
+  });
 });

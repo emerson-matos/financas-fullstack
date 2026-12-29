@@ -38,6 +38,7 @@ const accountFields = {
     .optional(),
   bill_closing_day: dayOfMonth.nullable().optional(),
   bill_due_day: dayOfMonth.nullable().optional(),
+  institution_id: z.uuid("Banco inválido").nullable().optional(),
 };
 
 export const accountCreateSchema = z.object({

@@ -12,6 +12,7 @@ import {
   PiggyBank,
   TrendingUp,
   CalendarDays,
+  Landmark,
 } from "lucide-react";
 
 export interface AccountCardProps {
@@ -54,10 +55,17 @@ const accountTypeConfig: Record<
   },
 };
 
+// Accounts saved without a type, or with one this card doesn't know.
+const unknownTypeConfig = {
+  icon: Landmark,
+  label: "Sem tipo",
+  color: "bg-zinc-500/10 text-zinc-600 dark:text-zinc-400",
+};
+
 export { formatCurrency };
 
 export function AccountCard({ account, href }: AccountCardProps) {
-  const config = accountTypeConfig[account.kind] || accountTypeConfig.CHECKING;
+  const config = accountTypeConfig[account.kind] || unknownTypeConfig;
   const Icon = config.icon;
   const balance = account.current_amount || 0;
   const isNegative = balance < 0;
