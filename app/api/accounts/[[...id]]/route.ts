@@ -17,6 +17,7 @@ import {
 import {
   accountCreateSchema,
   accountUpdateSchema,
+  clearBankForCash,
   clearCardFieldsUnlessCard,
 } from "@/lib/schemas/account";
 import { update, deleteById } from "@/lib/supabase/queries";
@@ -54,16 +55,30 @@ function parseOrBadRequest<S extends z.ZodType>(
   return result.data;
 }
 
+interface NameContext {
+  kind?: string | null;
+  institution_id?: string | null;
+}
+
 /**
  * Account names are unique per user, institution and type among active
- * accounts (uk_user_accounts_active_name). Say that plainly.
+ * accounts (uk_user_accounts_active_name). Say that plainly, without
+ * mentioning a bank where there is none.
  */
-function duplicateNameError(identification?: string | null): ConflictException {
+function duplicateNameError(
+  identification?: string | null,
+  context: NameContext = {},
+): ConflictException {
   const name = identification ?? "";
-  return new ConflictException(
-    `Você já tem uma conta ou cartão chamado "${name}" nesse banco com esse tipo. Use outro nome.`,
-    "duplicate_account",
-  );
+  let message: string;
+  if (context.kind === "CASH") {
+    message = `Você já tem uma carteira chamada "${name}". Use outro nome.`;
+  } else if (context.institution_id === null) {
+    message = `Você já tem uma conta ou cartão chamado "${name}" sem banco, com esse tipo. Use outro nome.`;
+  } else {
+    message = `Você já tem uma conta ou cartão chamado "${name}" nesse banco com esse tipo. Use outro nome.`;
+  }
+  return new ConflictException(message, "duplicate_account");
 }
 
 /**
@@ -90,9 +105,13 @@ async function assertInstitutionUsable(
   }
 }
 
-function rethrowDuplicate(error: unknown, identification?: string | null): never {
+function rethrowDuplicate(
+  error: unknown,
+  identification?: string | null,
+  context?: NameContext,
+): never {
   if (getPostgresErrorCode(error) === PG_UNIQUE_VIOLATION) {
-    throw duplicateNameError(identification);
+    throw duplicateNameError(identification, context);
   }
   throw error;
 }
@@ -167,8 +186,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { initial_amount, ...accountData } = clearCardFieldsUnlessCard(
-      parseOrBadRequest(accountCreateSchema, body),
+    const { initial_amount, ...accountData } = clearBankForCash(
+      clearCardFieldsUnlessCard(parseOrBadRequest(accountCreateSchema, body)),
     );
 
     await assertInstitutionUsable(supabase, accountData.institution_id);
@@ -185,7 +204,12 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
-    if (accountError) rethrowDuplicate(accountError, accountData.identification);
+    if (accountError) {
+      rethrowDuplicate(accountError, accountData.identification, {
+        kind: accountData.kind,
+        institution_id: accountData.institution_id ?? null,
+      });
+    }
 
     // If initial_amount is provided and not zero, create initial transaction
     if (initial_amount && initial_amount !== 0) {
@@ -247,9 +271,25 @@ export async function PUT(
       );
     }
 
-    const data = clearCardFieldsUnlessCard(
-      parseOrBadRequest(accountUpdateSchema, await readJsonBody(request)),
+    let data = clearBankForCash(
+      clearCardFieldsUnlessCard(
+        parseOrBadRequest(accountUpdateSchema, await readJsonBody(request)),
+      ),
     );
+
+    // A bank without a type: keep it only if the account isn't cash. With no
+    // row (another user's account), leave it; the update then answers 404.
+    if (data.institution_id && data.kind === undefined) {
+      const { data: current, error: currentError } = await (
+        await createClient()
+      )
+        .from("user_accounts")
+        .select("kind")
+        .eq("id", id)
+        .maybeSingle();
+      if (currentError) throw currentError;
+      if (current?.kind === "CASH") data = { ...data, institution_id: null };
+    }
 
     if (data.institution_id) {
       await assertInstitutionUsable(await createClient(), data.institution_id);
@@ -263,7 +303,10 @@ export async function PUT(
         last_modified_by: userId,
       });
     } catch (error) {
-      rethrowDuplicate(error, data.identification);
+      rethrowDuplicate(error, data.identification, {
+        kind: data.kind,
+        institution_id: data.institution_id,
+      });
     }
 
     return createSuccessResponse(account);

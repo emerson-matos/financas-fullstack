@@ -141,7 +141,12 @@ export function AccountForm({
     control: form.control,
     name: "institution_id",
   });
-  const { data: institutions } = useInstitutions();
+  const {
+    data: institutions,
+    isLoading: banksLoading,
+    isError: banksFailed,
+    refetch: refetchBanks,
+  } = useInstitutions();
   // Existing accounts, so the suggestion doesn't propose a name already in use.
   const accounts = useAccounts()?.data;
 
@@ -226,6 +231,11 @@ export function AccountForm({
                     field.onChange(value === NO_BANK ? null : value)
                   }
                   value={field.value ?? NO_BANK}
+                  // Without the list, a saved bank would show as an empty
+                  // box; keep it as it is until the list is back.
+                  disabled={
+                    banksLoading || (banksFailed && field.value != null)
+                  }
                 >
                   <SelectTrigger
                     id="account-institution"
@@ -242,10 +252,28 @@ export function AccountForm({
                     ))}
                   </SelectContent>
                 </Select>
-                <FieldDescription>
-                  Contas e cartões do mesmo banco ficam juntos. Seu banco não
-                  está na lista? Deixe &quot;Sem banco&quot; por enquanto.
-                </FieldDescription>
+                {banksLoading ? (
+                  <FieldDescription>Carregando bancos...</FieldDescription>
+                ) : banksFailed ? (
+                  <FieldDescription className="text-destructive">
+                    Não consegui carregar a lista de bancos.
+                    {field.value != null && " O banco atual fica como está."}{" "}
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0"
+                      onClick={() => void refetchBanks()}
+                    >
+                      Tentar de novo
+                    </Button>
+                  </FieldDescription>
+                ) : (
+                  <FieldDescription>
+                    Contas e cartões do mesmo banco ficam juntos. Seu banco não
+                    está na lista? Deixe &quot;Sem banco&quot; por enquanto.
+                  </FieldDescription>
+                )}
                 {fieldState.invalid && (
                   <FieldError errors={[fieldState.error]} />
                 )}

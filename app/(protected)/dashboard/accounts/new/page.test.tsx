@@ -32,14 +32,25 @@ vi.mock("@/hooks/use-toast", () => ({
 }));
 
 const NUBANK_ID = "11111111-1111-4111-8111-111111111111";
+const banks = vi.hoisted(() => {
+  const list = [
+    { id: "22222222-2222-4222-8222-222222222222", user_id: null, name: "Itaú Unibanco", short_name: "Itaú", code: "341", color: null },
+    { id: "11111111-1111-4111-8111-111111111111", user_id: null, name: "Nubank", short_name: "Nubank", code: "260", color: null },
+  ];
+  return {
+    list,
+    refetch: vi.fn(),
+    // Replaced per test for the loading and failure states.
+    state: { data: list, isLoading: false, isError: false } as {
+      data?: typeof list;
+      isLoading: boolean;
+      isError: boolean;
+    },
+  };
+});
 vi.mock("@/hooks/use-institutions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/use-institutions")>()),
-  useInstitutions: () => ({
-    data: [
-      { id: "22222222-2222-4222-8222-222222222222", user_id: null, name: "Itaú Unibanco", short_name: "Itaú", code: "341", color: null },
-      { id: NUBANK_ID, user_id: null, name: "Nubank", short_name: "Nubank", code: "260", color: null },
-    ],
-  }),
+  useInstitutions: () => ({ ...banks.state, refetch: banks.refetch }),
 }));
 
 const mockMutateAsync = vi.fn();
@@ -67,6 +78,7 @@ async function fillAndSubmit(
 describe("CreateAccountPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    banks.state = { data: banks.list, isLoading: false, isError: false };
   });
 
   it("shows a success toast and opens the new account", async () => {
@@ -228,5 +240,64 @@ describe("CreateAccountPage", () => {
     expect(screen.getByRole("combobox", { name: /tipo de conta/i })).toHaveTextContent(
       "Selecione o tipo",
     );
+  });
+
+  it("keeps the last bank after adding a cash account", async () => {
+    const user = userEvent.setup();
+    mockMutateAsync.mockResolvedValue({ id: "acc-9" });
+    render(<CreateAccountPage />);
+
+    // A Nubank account first, keeping the bank for the next one.
+    await fillAndSubmit("Conta Corrente", {
+      bank: "Nubank",
+      button: /criar e adicionar outra/i,
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText(/identificação da conta/i)).toHaveValue(""),
+    );
+
+    // Then a cash account, also with "Criar e adicionar outra".
+    await fillAndSubmit("Dinheiro", { button: /criar e adicionar outra/i });
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalledTimes(2));
+    expect(mockMutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kind: "CASH", institution_id: null }),
+    );
+
+    // The next account starts at Nubank again.
+    await user.click(screen.getByRole("combobox", { name: /tipo de conta/i }));
+    await user.click(await screen.findByRole("option", { name: "Conta Corrente" }));
+    expect(screen.getByRole("combobox", { name: /banco/i })).toHaveTextContent(
+      "Nubank",
+    );
+  });
+
+  it("says the banks are loading", () => {
+    banks.state = { data: undefined, isLoading: true, isError: false };
+    render(<CreateAccountPage />);
+
+    expect(screen.getByText("Carregando bancos...")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: /banco/i })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("says when the banks can't be loaded and lets the user retry", async () => {
+    const user = userEvent.setup();
+    banks.state = { data: undefined, isLoading: false, isError: true };
+    render(<CreateAccountPage />);
+
+    expect(
+      screen.getByText(/Não consegui carregar a lista de bancos/),
+    ).toBeTruthy();
+    // "Sem banco" still works, so an account can be created.
+    expect(screen.getByRole("combobox", { name: /banco/i })).toHaveProperty(
+      "disabled",
+      false,
+    );
+    await user.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(banks.refetch).toHaveBeenCalled();
+    // Retrying doesn't submit the form.
+    expect(mockMutateAsync).not.toHaveBeenCalled();
   });
 });

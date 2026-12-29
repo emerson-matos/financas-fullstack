@@ -189,6 +189,47 @@ describe("POST /api/accounts — validation and errors", () => {
     expect(body.error).toContain('"Nubank"');
   });
 
+  it.each([
+    [
+      "cash",
+      { kind: "CASH" },
+      'Você já tem uma carteira chamada "Nubank". Use outro nome.',
+    ],
+    [
+      "no bank",
+      { kind: "CHECKING" },
+      'Você já tem uma conta ou cartão chamado "Nubank" sem banco, com esse tipo. Use outro nome.',
+    ],
+    [
+      "a bank",
+      { kind: "CHECKING", institution_id: "11111111-1111-4111-8111-111111111111" },
+      'Você já tem uma conta ou cartão chamado "Nubank" nesse banco com esse tipo. Use outro nome.',
+    ],
+  ])("words the 409 for %s", async (_label, fields, message) => {
+    // Only a bank is looked up (queued values would leak to later tests).
+    if ("institution_id" in fields) {
+      mockSupabase.maybeSingle.mockResolvedValueOnce({
+        data: { id: fields.institution_id },
+        error: null,
+      });
+    }
+    mockSingle.mockResolvedValueOnce({
+      data: null,
+      error: { code: "23505", message: "duplicate key value" },
+    });
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "Nubank",
+        ...fields,
+      }),
+    );
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe(message);
+  });
+
   it("answers 400 when the name is too short", async () => {
     const { POST } = await import("./route");
     const res = await POST(
@@ -450,7 +491,10 @@ describe("accounts and banks", () => {
   });
 
   it("checks the bank on update too", async () => {
-    mockSupabase.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    // First the account's current type, then the bank lookup.
+    mockSupabase.maybeSingle
+      .mockResolvedValueOnce({ data: { kind: "CHECKING" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: null });
 
     const { PUT } = await import("./route");
     const res = await PUT(
@@ -462,6 +506,108 @@ describe("accounts and banks", () => {
 
     expect(res.status).toBe(400);
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("stores no bank on a new cash account", async () => {
+    mockSingle
+      .mockResolvedValueOnce({ data: { id: "acc-6", currency: "BRL" }, error: null })
+      .mockResolvedValueOnce({ data: { id: "acc-6" }, error: null });
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      jsonRequest("http://localhost/api/accounts", "POST", {
+        identification: "Carteira",
+        kind: "CASH",
+        institution_id: NUBANK_ID,
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(mockSupabase.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ institution_id: null }),
+    );
+    // No bank to check.
+    expect(mockSupabase.from).not.toHaveBeenCalledWith("institutions");
+  });
+
+  it("drops the bank when an update makes the account cash", async () => {
+    mockUpdate.mockResolvedValueOnce({ id: "acc-1" });
+
+    const { PUT } = await import("./route");
+    const res = await PUT(
+      jsonRequest("http://localhost/api/accounts/acc-1", "PUT", {
+        kind: "CASH",
+        institution_id: NUBANK_ID,
+      }),
+      makeParams("acc-1"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith(
+      "user_accounts",
+      "acc-1",
+      expect.objectContaining({ kind: "CASH", institution_id: null }),
+    );
+  });
+
+  it("drops the bank when only the kind changes to cash", async () => {
+    mockUpdate.mockResolvedValueOnce({ id: "acc-1" });
+
+    const { PUT } = await import("./route");
+    await PUT(
+      jsonRequest("http://localhost/api/accounts/acc-1", "PUT", {
+        kind: "CASH",
+      }),
+      makeParams("acc-1"),
+    );
+
+    expect(mockUpdate).toHaveBeenCalledWith(
+      "user_accounts",
+      "acc-1",
+      expect.objectContaining({ institution_id: null }),
+    );
+  });
+
+  it("ignores a bank sent alone for an account that is cash", async () => {
+    mockSupabase.maybeSingle.mockResolvedValueOnce({
+      data: { kind: "CASH" },
+      error: null,
+    });
+    mockUpdate.mockResolvedValueOnce({ id: "acc-1" });
+
+    const { PUT } = await import("./route");
+    const res = await PUT(
+      jsonRequest("http://localhost/api/accounts/acc-1", "PUT", {
+        institution_id: NUBANK_ID,
+      }),
+      makeParams("acc-1"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith("user_accounts", "acc-1", {
+      institution_id: null,
+      last_modified_by: "user-1",
+    });
+  });
+
+  it("keeps a bank sent alone for a checking account", async () => {
+    mockSupabase.maybeSingle
+      .mockResolvedValueOnce({ data: { kind: "CHECKING" }, error: null })
+      .mockResolvedValueOnce({ data: { id: NUBANK_ID }, error: null });
+    mockUpdate.mockResolvedValueOnce({ id: "acc-1" });
+
+    const { PUT } = await import("./route");
+    await PUT(
+      jsonRequest("http://localhost/api/accounts/acc-1", "PUT", {
+        institution_id: NUBANK_ID,
+      }),
+      makeParams("acc-1"),
+    );
+
+    expect(mockUpdate).toHaveBeenCalledWith("user_accounts", "acc-1", {
+      institution_id: NUBANK_ID,
+      last_modified_by: "user-1",
+    });
   });
 
   it("lets an update clear the bank", async () => {
