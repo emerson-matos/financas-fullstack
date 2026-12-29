@@ -11,7 +11,7 @@ import {
   type AccountFormServerErrors,
   type FormValues,
 } from "@/components/layout/accounts/account-create";
-import { HttpError } from "@/lib/api";
+import { getUserErrorMessage, HttpError } from "@/lib/api";
 
 interface AccountEditFormProps {
   accountId: string;
@@ -72,9 +72,10 @@ export function AccountEditForm({ accountId }: AccountEditFormProps) {
       }
       toast({
         title: "Erro ao atualizar a conta",
-        description:
-          (error instanceof HttpError && error.serverMessage) ||
+        description: getUserErrorMessage(
+          error,
           "Não foi possível salvar as alterações.",
+        ),
         variant: "destructive",
       });
     }

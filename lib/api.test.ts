@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, HttpError, parseJsonBody } from "./api";
+import { api, getUserErrorMessage, HttpError, parseJsonBody } from "./api";
 
 describe("parseJsonBody", () => {
   it("returns undefined for 204 No Content instead of throwing", async () => {
@@ -79,5 +79,32 @@ describe("failed requests", () => {
     expect(error).toBeInstanceOf(HttpError);
     expect(error.status).toBe(504);
     expect(error.serverMessage).toBeUndefined();
+  });
+});
+
+describe("getUserErrorMessage", () => {
+  const fallback = "Não foi possível salvar.";
+
+  it.each([400, 409])("shows the route's message on a %i", (status) => {
+    expect(
+      getUserErrorMessage(new HttpError(status, "Nome em uso"), fallback),
+    ).toBe("Nome em uso");
+  });
+
+  it.each([
+    [401, "Authentication required"],
+    [404, "Account not found"],
+    [500, "Internal server error"],
+  ])("shows the fallback on a %i", (status, message) => {
+    expect(getUserErrorMessage(new HttpError(status, message), fallback)).toBe(
+      fallback,
+    );
+  });
+
+  it("shows the fallback when there is no server message", () => {
+    expect(getUserErrorMessage(new HttpError(409), fallback)).toBe(fallback);
+    expect(getUserErrorMessage(new Error("Failed to fetch"), fallback)).toBe(
+      fallback,
+    );
   });
 });

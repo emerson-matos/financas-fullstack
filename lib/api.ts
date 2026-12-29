@@ -59,6 +59,26 @@ export async function toHttpError(response: Response): Promise<HttpError> {
   return new HttpError(response.status, serverMessage, errorKey);
 }
 
+// Statuses whose message a route writes for the user to read. The others carry
+// technical English text ("Internal server error", "Authentication required").
+const USER_MESSAGE_STATUSES = [400, 409];
+
+/**
+ * Text to show the user for a failed request: the route's own message when it
+ * was written for them, otherwise the screen's fallback. `classifyError` reads
+ * `error.response.status`, which HttpError doesn't have, so it can't do this.
+ */
+export function getUserErrorMessage(error: unknown, fallback: string): string {
+  if (
+    error instanceof HttpError &&
+    USER_MESSAGE_STATUSES.includes(error.status) &&
+    error.serverMessage
+  ) {
+    return error.serverMessage;
+  }
+  return fallback;
+}
+
 // Callback for error handling
 let onError: ((error: Error) => void) | null = null;
 

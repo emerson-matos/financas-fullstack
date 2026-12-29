@@ -86,4 +86,25 @@ describe("AccountEditForm", () => {
     expect(input).toHaveValue("Nubank");
     expect(mockToast).not.toHaveBeenCalled();
   });
+
+  it("shows the Portuguese fallback, not the server's text, on a 500", async () => {
+    const user = userEvent.setup();
+    mockMutateAsync.mockRejectedValue(
+      new HttpError(500, "Internal server error"),
+    );
+    render(<AccountEditForm accountId="acc-1" />);
+
+    await user.click(screen.getByRole("button", { name: /salvar alterações/i }));
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Erro ao atualizar a conta",
+          description: "Não foi possível salvar as alterações.",
+          variant: "destructive",
+        }),
+      ),
+    );
+    expect(router.push).not.toHaveBeenCalled();
+  });
 });

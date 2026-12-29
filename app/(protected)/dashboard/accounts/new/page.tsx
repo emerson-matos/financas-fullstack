@@ -13,7 +13,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useCreateAccount } from "@/hooks/use-accounts";
 import { useToast } from "@/hooks/use-toast";
-import { HttpError } from "@/lib/api";
+import { getUserErrorMessage, HttpError } from "@/lib/api";
 
 export default function CreateAccountPage() {
   const router = useRouter();
@@ -56,9 +56,10 @@ export default function CreateAccountPage() {
       }
       toast({
         title: "Erro ao criar a conta",
-        description:
-          (error instanceof HttpError && error.serverMessage) ||
+        description: getUserErrorMessage(
+          error,
           "Não foi possível criar a conta. Tente novamente.",
+        ),
         variant: "destructive",
       });
     }

@@ -140,4 +140,21 @@ describe("AccountDetails", () => {
       expect.objectContaining({ description: message }),
     );
   });
+
+  it("shows the Portuguese fallback, not the server's text, on a 500", async () => {
+    mockDelete.mockImplementation((_id, options) =>
+      options.onError(new HttpError(500, "Internal server error")),
+    );
+    render(<AccountDetails id="acc-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: /excluir/i }));
+    confirmDelete(await screen.findByRole("alertdialog"));
+
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description:
+          "Não foi possível excluir a conta. Tente novamente em alguns instantes.",
+      }),
+    );
+  });
 });

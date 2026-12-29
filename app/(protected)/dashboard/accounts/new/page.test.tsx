@@ -134,4 +134,22 @@ describe("CreateAccountPage", () => {
       ),
     );
   });
+
+  it("shows the Portuguese fallback, not the server's text, on a 500", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockMutateAsync.mockRejectedValue(
+      new HttpError(500, "Internal server error"),
+    );
+    render(<CreateAccountPage />);
+
+    await fillAndSubmit();
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: "Não foi possível criar a conta. Tente novamente.",
+        }),
+      ),
+    );
+  });
 });
