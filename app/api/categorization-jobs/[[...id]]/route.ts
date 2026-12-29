@@ -96,7 +96,7 @@ export async function PUT(
     const body = await request.json();
     const data = await update("transaction_categorization_jobs", id, {
       ...body,
-      updated_by: userId,
+      last_modified_by: userId,
     });
 
     return createSuccessResponse(data);

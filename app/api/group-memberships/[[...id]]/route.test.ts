@@ -96,7 +96,7 @@ describe("PUT /api/group-memberships/[id]", () => {
     expect(mockUpdate).toHaveBeenCalledWith(
       "group_memberships",
       "membership-1",
-      expect.objectContaining({ user_role: "admin", updated_by: "admin-1" }),
+      { user_role: "admin", last_modified_by: "admin-1" },
     );
   });
 });
