@@ -2,8 +2,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-// Add polyfill for scrollIntoView which is needed by Radix Select
+// Polyfills Radix Select needs in jsdom
 Element.prototype.scrollIntoView = vi.fn();
+Element.prototype.hasPointerCapture = vi.fn(() => false);
+Element.prototype.releasePointerCapture = vi.fn();
 
 import { AccountForm } from "./account-create";
 
@@ -11,6 +13,11 @@ import { AccountForm } from "./account-create";
 vi.mock("@/hooks/use-mobile");
 vi.mock("@/hooks/use-accounts");
 vi.mock("@/hooks/use-toast");
+
+async function pickKind(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(screen.getByRole("combobox", { name: /tipo de conta/i }));
+  await user.click(await screen.findByRole("option", { name: label }));
+}
 
 describe("AccountForm", () => {
   const mockOnSubmit = vi.fn();
@@ -51,6 +58,7 @@ describe("AccountForm", () => {
     await user.type(identificationInput, "Nubank");
     await user.clear(initialAmountInput);
     await user.type(initialAmountInput, "1500.50");
+    await pickKind(user, "Conta Corrente");
 
     const submitButton = screen.getByRole("button", { name: /criar conta/i });
     await user.click(submitButton);
@@ -61,7 +69,7 @@ describe("AccountForm", () => {
           identification: "Nubank",
           initial_amount: 1500.5,
           currency: "BRL",
-          kind: undefined,
+          kind: "CHECKING",
         }),
       );
     });
@@ -89,6 +97,64 @@ describe("AccountForm", () => {
         screen.getByText(/identificação deve ter pelo menos 2 caracteres/i),
       ).toBeInTheDocument();
     });
+  });
+
+  it("requires a type before submitting", async () => {
+    const user = userEvent.setup();
+    mockOnSubmit.mockClear();
+    renderComponent();
+
+    await user.type(screen.getByLabelText(/identificação da conta/i), "Nubank");
+    await user.click(screen.getByRole("button", { name: /criar conta/i }));
+
+    expect(
+      await screen.findByText(/selecione o tipo da conta/i),
+    ).toBeInTheDocument();
+    expect(mockOnSubmit).not.toHaveBeenCalled();
+  });
+
+  it("trims the name", async () => {
+    const user = userEvent.setup();
+    mockOnSubmit.mockClear();
+    renderComponent({ defaultValues: { kind: "CHECKING" } });
+
+    await user.type(
+      screen.getByLabelText(/identificação da conta/i),
+      "  Nubank Conta  ",
+    );
+    await user.click(screen.getByRole("button", { name: /criar conta/i }));
+
+    await waitFor(() =>
+      expect(mockOnSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ identification: "Nubank Conta" }),
+      ),
+    );
+  });
+
+  it("shows a name error returned by the server under the field", async () => {
+    const user = userEvent.setup();
+    const message = 'Você já tem uma conta ou cartão chamado "Nubank".';
+    renderComponent({
+      defaultValues: { kind: "CHECKING" },
+      onSubmit: vi.fn().mockResolvedValue({ identification: message }),
+    });
+
+    const input = screen.getByLabelText(/identificação da conta/i);
+    await user.type(input, "Nubank");
+    await user.click(screen.getByRole("button", { name: /criar conta/i }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(input).toHaveValue("Nubank");
+  });
+
+  it("leaves an emptied bill day empty instead of turning it into 1", async () => {
+    const user = userEvent.setup();
+    renderComponent({ defaultValues: { kind: "CREDIT_CARD" } });
+
+    const closingDay = screen.getByLabelText(/fechamento/i);
+    await user.clear(closingDay);
+
+    expect(closingDay).toHaveValue(null);
   });
 
   it("shows loading state", () => {

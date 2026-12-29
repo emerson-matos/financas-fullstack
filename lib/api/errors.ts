@@ -36,3 +36,24 @@ export class ForbiddenException extends ApiError {
     this.name = "ForbiddenException";
   }
 }
+
+export class ConflictException extends ApiError {
+  constructor(message: string, errorKey: string) {
+    super(409, message, errorKey);
+    this.name = "ConflictException";
+  }
+}
+
+/** PostgREST/Postgres errors arrive as plain objects with a string `code`. */
+export function getPostgresErrorCode(error: unknown): string | undefined {
+  if (error && typeof error === "object" && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+  }
+  return undefined;
+}
+
+/** Postgres unique_violation. */
+export const PG_UNIQUE_VIOLATION = "23505";
+/** Postgres foreign_key_violation. */
+export const PG_FOREIGN_KEY_VIOLATION = "23503";

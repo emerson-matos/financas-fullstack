@@ -7,11 +7,13 @@ import { BackButton } from "@/components/back-button";
 import { Heading } from "@/components/heading";
 import {
   AccountForm,
+  type AccountFormServerErrors,
   type FormValues,
 } from "@/components/layout/accounts/account-create";
 import { Separator } from "@/components/ui/separator";
 import { useCreateAccount } from "@/hooks/use-accounts";
 import { useToast } from "@/hooks/use-toast";
+import { HttpError } from "@/lib/api";
 
 export default function CreateAccountPage() {
   const router = useRouter();
@@ -19,38 +21,47 @@ export default function CreateAccountPage() {
   const createAccountMutation = useCreateAccount();
   const [isPending, startTransition] = useTransition();
 
-  const handleSubmit = (values: FormValues) => {
-    startTransition(async () => {
-      try {
-        const newAccount = await createAccountMutation.mutateAsync({
-          identification: values.identification,
-          initial_amount: values.initial_amount,
-          currency: values.currency,
-          kind: values.kind,
-          credit_limit: values.credit_limit,
-          bill_closing_day: values.bill_closing_day,
-          bill_due_day: values.bill_due_day,
-        });
+  const handleSubmit = async (
+    values: FormValues,
+  ): Promise<AccountFormServerErrors | void> => {
+    const isCard = values.kind === "CREDIT_CARD";
+    try {
+      const newAccount = await createAccountMutation.mutateAsync({
+        identification: values.identification,
+        initial_amount: values.initial_amount,
+        currency: values.currency,
+        kind: values.kind,
+        // Limit and bill days only apply to credit cards.
+        credit_limit: isCard ? values.credit_limit : undefined,
+        bill_closing_day: isCard ? values.bill_closing_day : undefined,
+        bill_due_day: isCard ? values.bill_due_day : undefined,
+      });
 
-        toast({
-          title: "Conta criada com sucesso",
-          description: `A conta "${values.identification}" foi adicionada.`,
-        });
-        // Leave the form so a second click can't create a duplicate account.
+      toast({
+        title: "Conta criada com sucesso",
+        description: `A conta "${values.identification}" foi adicionada.`,
+      });
+      // Leave the form so a second click can't create a duplicate account.
+      startTransition(() => {
         router.push(
           newAccount?.id
             ? `/dashboard/accounts/${newAccount.id}`
             : "/dashboard/accounts",
         );
-      } catch (error) {
-        console.error(error);
-        toast({
-          title: "Erro ao criar a conta",
-          description: "Não foi possível criar a conta. Tente novamente.",
-          variant: "destructive",
-        });
+      });
+    } catch (error) {
+      console.error(error);
+      if (error instanceof HttpError && error.errorKey === "duplicate_account") {
+        return { identification: error.serverMessage };
       }
-    });
+      toast({
+        title: "Erro ao criar a conta",
+        description:
+          (error instanceof HttpError && error.serverMessage) ||
+          "Não foi possível criar a conta. Tente novamente.",
+        variant: "destructive",
+      });
+    }
   };
 
   const isLoading = isPending || createAccountMutation.isPending;

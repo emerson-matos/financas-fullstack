@@ -35,20 +35,34 @@ const formSchema = z.object({
   initial_amount: z.number().optional(),
   identification: z
     .string()
+    .trim()
     .min(2, "Identificação deve ter pelo menos 2 caracteres")
     .max(50, "Identificação deve ter no máximo 50 caracteres"),
   currency: z.string().min(3).max(3),
-  kind: z.enum(accountKindValues).optional(),
+  // Required for new input; older accounts without a type must pick one when
+  // edited. The API still accepts a missing type.
+  kind: z.enum(accountKindValues, { error: "Selecione o tipo da conta" }),
   // Credit card specific fields
-  credit_limit: z.number().optional(),
+  credit_limit: z.number().min(0, "O limite não pode ser negativo").optional(),
   bill_closing_day: z.number().min(1).max(31).optional(),
   bill_due_day: z.number().min(1).max(31).optional(),
 });
 
 export type FormValues = z.infer<typeof formSchema>;
 
+/** Field messages the server sent back, such as a name already in use. */
+export type AccountFormServerErrors = Partial<
+  Record<"identification", string>
+>;
+
 interface AccountFormProps {
-  onSubmit: (values: FormValues) => void;
+  /**
+   * May return field errors from the server; the form shows them under the
+   * field and keeps what the user typed.
+   */
+  onSubmit: (
+    values: FormValues,
+  ) => void | AccountFormServerErrors | Promise<void | AccountFormServerErrors>;
   isLoading: boolean;
   onClose?: () => void;
   defaultValues?: Partial<FormValues>;
@@ -94,8 +108,15 @@ export function AccountForm({
 
   // Don't reset here: the parent navigates away on success and keeps the
   // user's input on failure so they can retry without retyping.
-  const handleSubmit = (values: FormValues) => {
-    onSubmit(values);
+  const handleSubmit = async (values: FormValues) => {
+    const serverErrors = await onSubmit(values);
+    if (serverErrors?.identification) {
+      form.setError(
+        "identification",
+        { type: "server", message: serverErrors.identification },
+        { shouldFocus: true },
+      );
+    }
   };
 
   const isEditMode = mode === "edit";
@@ -270,10 +291,12 @@ export function AccountForm({
                     min="1"
                     max="31"
                     id="account-bill-closing-day"
-                    value={field.value}
+                    value={field.value ?? ""}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                       const value =
-                        e.target.value === "" ? 1 : Number(e.target.value);
+                        e.target.value === ""
+                          ? undefined
+                          : Number(e.target.value);
                       field.onChange(value);
                     }}
                     onBlur={field.onBlur}
@@ -301,10 +324,12 @@ export function AccountForm({
                     min="1"
                     max="31"
                     id="account-bill-due-day"
-                    value={field.value}
+                    value={field.value ?? ""}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                       const value =
-                        e.target.value === "" ? 1 : Number(e.target.value);
+                        e.target.value === ""
+                          ? undefined
+                          : Number(e.target.value);
                       field.onChange(value);
                     }}
                     onBlur={field.onBlur}

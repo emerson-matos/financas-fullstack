@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ApiError } from "./errors";
+import { ApiError, ConflictException } from "./errors";
 import {
   createErrorResponse,
   createPagedContent,
@@ -49,6 +49,47 @@ describe("createPagedContent", () => {
     expect(createPagedContent(null, null, 0, 10)).toEqual({
       content: [],
       page: { size: 10, total_elements: 0, total_pages: 0, number: 0 },
+    });
+  });
+});
+
+describe("createErrorResponse error bodies", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("includes the ApiError's errorKey", async () => {
+    const res = createErrorResponse(
+      new ConflictException("Nome em uso", "duplicate_account"),
+    );
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: "Nome em uso",
+      errorKey: "duplicate_account",
+      statusCode: 409,
+    });
+  });
+
+  it("maps a Postgres unique violation to 409 without leaking details", async () => {
+    const res = createErrorResponse({
+      code: "23505",
+      message: 'duplicate key value violates unique constraint "uk_secret"',
+    });
+
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.errorKey).toBe("duplicate");
+    expect(JSON.stringify(body)).not.toContain("uk_secret");
+  });
+
+  it("keeps other database errors as a generic 500", async () => {
+    const res = createErrorResponse({ code: "23514", message: "check" });
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({
+      error: "Internal server error",
+      statusCode: 500,
     });
   });
 });

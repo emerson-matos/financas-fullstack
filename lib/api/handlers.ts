@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ApiError } from "@/lib/api/errors";
+import {
+  ApiError,
+  getPostgresErrorCode,
+  PG_UNIQUE_VIOLATION,
+} from "@/lib/api/errors";
 import type { PageResponse as SharedPageResponse } from "@/lib/types";
 
 export interface ApiResponse<T> {
   data?: T;
   error?: string;
+  errorKey?: string;
   statusCode: number;
 }
 
@@ -41,9 +46,26 @@ export function createErrorResponse(
       NextResponse.json(
         {
           error: error.message,
+          ...(error.errorKey ? { errorKey: error.errorKey } : {}),
           statusCode: error.statusCode,
         },
         { status: error.statusCode },
+      ),
+    );
+  }
+
+  // A unique violation is the client's input clashing with an existing row,
+  // not a server fault. Routes can throw a ConflictException with a more
+  // specific message; this is the fallback.
+  if (getPostgresErrorCode(error) === PG_UNIQUE_VIOLATION) {
+    return withNoStore(
+      NextResponse.json(
+        {
+          error: "Já existe um registro com esses dados.",
+          errorKey: "duplicate",
+          statusCode: 409,
+        },
+        { status: 409 },
       ),
     );
   }

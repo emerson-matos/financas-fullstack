@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, parseJsonBody } from "./api";
+import { api, HttpError, parseJsonBody } from "./api";
 
 describe("parseJsonBody", () => {
   it("returns undefined for 204 No Content instead of throwing", async () => {
@@ -34,5 +34,50 @@ describe("api.delete", () => {
     );
 
     await expect(api.delete("/transactions/1")).resolves.toBeUndefined();
+  });
+});
+
+describe("failed requests", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("throws an HttpError carrying the route's message and errorKey", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: "Nome em uso",
+            errorKey: "duplicate_account",
+            statusCode: 409,
+          }),
+          { status: 409 },
+        ),
+      ),
+    );
+
+    const error = await api.post("/accounts", {}).catch((e) => e);
+
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error.message).toBe("HTTP Error: 409");
+    expect(error.status).toBe(409);
+    expect(error.serverMessage).toBe("Nome em uso");
+    expect(error.errorKey).toBe("duplicate_account");
+  });
+
+  it("still throws an HttpError when the body is not JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("<html>Gateway Timeout</html>", { status: 504 }),
+      ),
+    );
+
+    const error = await api.get("/accounts").catch((e) => e);
+
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error.status).toBe(504);
+    expect(error.serverMessage).toBeUndefined();
   });
 });

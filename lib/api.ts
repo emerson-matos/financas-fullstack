@@ -27,6 +27,38 @@ export async function parseJsonBody<T>(
   return (text ? JSON.parse(text) : undefined) as ApiResponse<T>;
 }
 
+/**
+ * Thrown for any non-2xx answer. The message keeps the old
+ * `HTTP Error: <status>` text; `serverMessage` and `errorKey` carry what the
+ * API route put in its `{ error, errorKey }` body, when it sent JSON.
+ */
+export class HttpError extends Error {
+  constructor(
+    public status: number,
+    public serverMessage?: string,
+    public errorKey?: string,
+  ) {
+    super(`HTTP Error: ${status}`);
+    this.name = "HttpError";
+  }
+}
+
+export async function toHttpError(response: Response): Promise<HttpError> {
+  let serverMessage: string | undefined;
+  let errorKey: string | undefined;
+  try {
+    // A gateway timeout or an HTML error page is not JSON, so parse loosely.
+    const body = JSON.parse(await response.text());
+    if (body && typeof body === "object") {
+      if (typeof body.error === "string") serverMessage = body.error;
+      if (typeof body.errorKey === "string") errorKey = body.errorKey;
+    }
+  } catch {
+    // Keep the bare status.
+  }
+  return new HttpError(response.status, serverMessage, errorKey);
+}
+
 // Callback for error handling
 let onError: ((error: Error) => void) | null = null;
 
@@ -102,11 +134,7 @@ export const api = {
         },
       });
 
-      if (!response.ok) {
-        const error = new Error(`HTTP Error: ${response.status}`);
-        onError?.(error);
-        throw error;
-      }
+      if (!response.ok) throw await toHttpError(response);
 
       return parseJsonBody<T>(response);
     } catch (error) {
@@ -131,11 +159,7 @@ export const api = {
         body: payload ? JSON.stringify(payload) : undefined,
       });
 
-      if (!response.ok) {
-        const error = new Error(`HTTP Error: ${response.status}`);
-        onError?.(error);
-        throw error;
-      }
+      if (!response.ok) throw await toHttpError(response);
 
       return parseJsonBody<T>(response);
     } catch (error) {
@@ -160,11 +184,7 @@ export const api = {
         body: payload ? JSON.stringify(payload) : undefined,
       });
 
-      if (!response.ok) {
-        const error = new Error(`HTTP Error: ${response.status}`);
-        onError?.(error);
-        throw error;
-      }
+      if (!response.ok) throw await toHttpError(response);
 
       return parseJsonBody<T>(response);
     } catch (error) {
@@ -189,11 +209,7 @@ export const api = {
         body: payload ? JSON.stringify(payload) : undefined,
       });
 
-      if (!response.ok) {
-        const error = new Error(`HTTP Error: ${response.status}`);
-        onError?.(error);
-        throw error;
-      }
+      if (!response.ok) throw await toHttpError(response);
 
       return parseJsonBody<T>(response);
     } catch (error) {
@@ -216,11 +232,7 @@ export const api = {
         },
       });
 
-      if (!response.ok) {
-        const error = new Error(`HTTP Error: ${response.status}`);
-        onError?.(error);
-        throw error;
-      }
+      if (!response.ok) throw await toHttpError(response);
 
       return parseJsonBody<T>(response);
     } catch (error) {

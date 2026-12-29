@@ -43,7 +43,8 @@ test("account and transaction lifecycle through the UI", async ({ page }) => {
     await page.waitForURL(/\/dashboard\/accounts\/new$/);
 
     await page.getByLabel("Identificação da Conta").fill(accountName);
-    // The type is optional; the test below covers an account without one.
+    // The form requires a type; the API still accepts accounts without one
+    // (older rows), covered by the test below.
     await page.getByRole("combobox", { name: "Tipo de Conta" }).click();
     await page.getByRole("option", { name: "Conta Corrente" }).click();
     const created = waitForApi(page, "POST", /^\/api\/accounts$/);
@@ -207,26 +208,55 @@ test("a new transaction shows in Transações without reloading", async ({
 });
 
 // Regression: accounts without a type used to be missing from the Contas grid.
+// The form now requires a type, so create the typeless account through the
+// API, as older rows were created.
 test("an account created without a type is listed in Contas", async ({
   page,
   request,
 }) => {
   const name = uniqueName("Conta sem tipo");
-  let id: string | undefined;
+  const created = await request.post("/api/accounts", {
+    data: { identification: name, currency: "BRL" },
+  });
+  expect(created.status()).toBe(201);
+  const id: string = (await created.json()).data.id;
   try {
     await openApp(page);
-    await clickSidebar(page, "Contas");
-    await page.getByRole("button", { name: "Nova Conta" }).click();
-    await page.getByLabel("Identificação da Conta").fill(name);
-    const created = waitForApi(page, "POST", /^\/api\/accounts$/);
-    await page.getByRole("button", { name: "Criar conta" }).click();
-    id = (await (await created).json()).data.id;
-    await page.waitForURL(`**/dashboard/accounts/${id}`);
-
     await clickSidebar(page, "Contas");
     await page.waitForURL(/\/dashboard\/accounts$/);
     await expect(page.getByText(name, { exact: true })).toBeVisible();
   } finally {
-    if (id) await deleteAccountDeep(request, id);
+    await deleteAccountDeep(request, id);
+  }
+});
+
+// Regression: a name already used by another account or card failed with a
+// generic "try again" toast; it now shows the reason under the name field.
+test("a duplicate account name shows the reason under the field", async ({
+  page,
+  request,
+}) => {
+  const name = uniqueName("Conta repetida");
+  const created = await request.post("/api/accounts", {
+    data: { identification: name, currency: "BRL", kind: "CREDIT_CARD" },
+  });
+  expect(created.status()).toBe(201);
+  const id: string = (await created.json()).data.id;
+  try {
+    await openApp(page);
+    await clickSidebar(page, "Contas");
+    await page.getByRole("button", { name: "Nova Conta" }).click();
+    await page.waitForURL(/\/dashboard\/accounts\/new$/);
+    await page.getByLabel("Identificação da Conta").fill(name);
+    await page.getByRole("combobox", { name: "Tipo de Conta" }).click();
+    await page.getByRole("option", { name: "Conta Corrente" }).click();
+    const attempt = waitForApi(page, "POST", /^\/api\/accounts$/);
+    await page.getByRole("button", { name: "Criar conta" }).click();
+    expect((await attempt).status()).toBe(409);
+
+    await expect(page.getByText(/Você já tem uma conta ou cartão chamado/)).toBeVisible();
+    await expect(page).toHaveURL(/\/dashboard\/accounts\/new$/);
+  } finally {
+    await deleteAccountDeep(request, id);
   }
 });

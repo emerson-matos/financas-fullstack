@@ -1,7 +1,15 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { HttpError } from "@/lib/api";
+
 import CreateAccountPage from "./page";
+
+// Polyfills Radix Select needs in jsdom
+Element.prototype.scrollIntoView = vi.fn();
+Element.prototype.hasPointerCapture = vi.fn(() => false);
+Element.prototype.releasePointerCapture = vi.fn();
 
 const router = vi.hoisted(() => ({
   push: vi.fn(),
@@ -29,11 +37,12 @@ vi.mock("@/hooks/use-accounts", () => ({
   useCreateAccount: () => createMutation,
 }));
 
-async function fillAndSubmit() {
-  fireEvent.change(screen.getByLabelText(/identificação da conta/i), {
-    target: { value: "Nubank" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: /criar conta/i }));
+async function fillAndSubmit(kind = "Conta Corrente") {
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText(/identificação da conta/i), "Nubank");
+  await user.click(screen.getByRole("combobox", { name: /tipo de conta/i }));
+  await user.click(await screen.findByRole("option", { name: kind }));
+  await user.click(screen.getByRole("button", { name: /criar conta/i }));
 }
 
 describe("CreateAccountPage", () => {
@@ -73,6 +82,56 @@ describe("CreateAccountPage", () => {
     expect(router.push).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/identificação da conta/i)).toHaveValue(
       "Nubank",
+    );
+  });
+
+  it("does not send card fields for a non-card account", async () => {
+    mockMutateAsync.mockResolvedValue({ id: "acc-9" });
+    render(<CreateAccountPage />);
+
+    await fillAndSubmit();
+
+    await waitFor(() => expect(mockMutateAsync).toHaveBeenCalled());
+    expect(mockMutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: "CHECKING",
+        credit_limit: undefined,
+        bill_closing_day: undefined,
+        bill_due_day: undefined,
+      }),
+    );
+  });
+
+  it("shows a duplicate name under the field instead of a toast", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const message = 'Você já tem uma conta ou cartão chamado "Nubank".';
+    mockMutateAsync.mockRejectedValue(
+      new HttpError(409, message, "duplicate_account"),
+    );
+    render(<CreateAccountPage />);
+
+    await fillAndSubmit();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's message in the toast when it sends one", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockMutateAsync.mockRejectedValue(
+      new HttpError(400, "O nome deve ter pelo menos 2 caracteres"),
+    );
+    render(<CreateAccountPage />);
+
+    await fillAndSubmit();
+
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: "O nome deve ter pelo menos 2 caracteres",
+        }),
+      ),
     );
   });
 });

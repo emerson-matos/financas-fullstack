@@ -9,6 +9,7 @@ import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useAccount, useDeleteAccount } from "@/hooks/use-accounts";
 import { useToast } from "@/hooks/use-toast";
+import { HttpError } from "@/lib/api";
 import { TransactionList } from "@/components/layout/transactions/transaction-list";
 import { AppChart } from "@/components/layout/chart/app-chart";
 import { Coins, PlusIcon } from "lucide-react";
@@ -29,10 +30,11 @@ export function AccountDetails({ id }: { id: string }) {
         });
         router.replace("/dashboard/accounts");
       },
-      onError: () => {
+      onError: (error) => {
         toast({
           title: "Erro ao excluir a conta",
           description:
+            (error instanceof HttpError && error.serverMessage) ||
             "Não foi possível excluir a conta. Tente novamente em alguns instantes.",
           variant: "destructive",
         });
