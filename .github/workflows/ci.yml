@@ -6,10 +6,15 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
-    name: Tests
+    name: Lint, types & tests
     runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
 
     steps:
       - uses: actions/checkout@v7
@@ -24,7 +29,19 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        id: install
         run: pnpm install --frozen-lockfile
 
+      - name: Lint
+        run: pnpm lint --max-warnings=0
+
+      # next typegen writes next-env.d.ts and .next/types (route and asset
+      # types, e.g. *.svg imports); tsc fails without them on a fresh checkout.
+      - name: Type check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm typecheck
+
+      # Still run when lint or types fail, so one run shows every failure.
       - name: Run tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
