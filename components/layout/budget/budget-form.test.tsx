@@ -209,7 +209,10 @@ describe("BudgetForm", () => {
     const grid = await screen.findByRole("grid");
     fireEvent.click(
       within(grid).getByRole("button", {
-        name: new RegExp(format(endDate, "d 'de' MMMM 'de' yyyy", { locale: ptBR })),
+        // (?<!\d) keeps "1 de ..." from also matching "11" and "21 de ...".
+        name: new RegExp(
+          `(?<!\\d)${format(endDate, "d 'de' MMMM 'de' yyyy", { locale: ptBR })}`,
+        ),
       }),
     );
 
